@@ -11,5 +11,6 @@ Fixed against the source scripts:
 
 - `jsonld_graph_check.py` reads `.jsonld` files; before, it answered "no JSON-LD block found". The 47 templates pass with no error.
 - Pages served without a charset in the HTTP header keep their accents in `internal_link_audit.py`, `entity_sameas_check.py` and `page_to_ai_markdown.py`. `sitemap_similarity_check.py`, `sitemap_lastmod_audit.py` and `qr.py` now read the charset declared in the page instead of guessing it.
+- `internal_link_audit.py` stops with exit code 2 and the reason when it cannot read the start page; before, it printed a clean report. It reads `.xml.gz` sitemaps, no longer counts the images of a sitemap (`image:loc`) as pages and skips malformed URLs instead of crashing.
 - `citation_round_logger.py log` with `--brand` and neither `--position` nor `--absent` stops with a clear message and writes nothing. `--position` together with `--absent` is refused.
 - `qr.py triage` on a folder with no collected page asks for `collect` instead of crashing. `--query` applies only to the pages of that run, and a new query on a collected page discards its old answer.

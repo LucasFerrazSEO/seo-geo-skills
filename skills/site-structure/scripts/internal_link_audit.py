@@ -53,11 +53,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zlib
 from collections import defaultdict, deque
 from urllib.parse import parse_qsl, urldefrag, urljoin, urlparse, urlunparse
 from urllib.robotparser import RobotFileParser
@@ -215,7 +217,11 @@ def links_de(raiz, base: str, barra: str) -> list[dict]:
         href = a["href"].strip()
         if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:", "sms:", "whatsapp:")):
             continue
-        absoluto = urljoin(base, href)
+        try:
+            absoluto = urljoin(base, href)
+            destino = normaliza(absoluto, barra)
+        except ValueError:
+            continue  # malformed URL, such as an invalid port
         if urlparse(absoluto).scheme not in ("http", "https"):
             continue
         if urlparse(absoluto).path.startswith("/cdn-cgi/"):
@@ -223,7 +229,7 @@ def links_de(raiz, base: str, barra: str) -> list[dict]:
         rel = a.get("rel") or []
         rel = rel if isinstance(rel, list) else str(rel).split()
         saida.append({
-            "href": absoluto, "destino": normaliza(absoluto, barra), "ancora": texto_ancora(a),
+            "href": absoluto, "destino": destino, "ancora": texto_ancora(a),
             "nofollow": "nofollow" in [r.lower() for r in rel],
         })
     return saida
@@ -239,10 +245,17 @@ def le_sitemap(url: str, rede: Rede, limite: int, profundidade: int = 0) -> tupl
     if resp.status_code != 200:
         return urls, [f"sitemap {url}: HTTP {resp.status_code}"]
     try:
-        raiz = ET.fromstring(resp.content)
+        dados = resp.content
+        raiz = ET.fromstring(gzip.decompress(dados) if dados[:2] == b"\x1f\x8b" else dados)
+    except requests.RequestException as exc:
+        return urls, [f"sitemap {url}: {exc.__class__.__name__}"]
+    except (OSError, EOFError, zlib.error) as exc:
+        return urls, [f"sitemap {url}: invalid gzip data ({exc})"]
     except ET.ParseError as exc:
         return urls, [f"sitemap {url}: invalid XML ({exc})"]
-    locs = [el.text.strip() for el in raiz.iter() if el.tag.endswith("loc") and el.text]
+    # Only the <loc> of each entry: an <image:loc> is one level below and is not a page.
+    locs = [el.text.strip() for entrada in raiz for el in entrada
+            if isinstance(el.tag, str) and el.tag.rsplit("}", 1)[-1] == "loc" and el.text]
     if raiz.tag.endswith("sitemapindex"):
         if profundidade >= 2:
             return urls, [f"sitemap {url}: index nested too deep, ignored"]
@@ -267,7 +280,12 @@ def audita(args) -> dict:
     if args.sitemap:
         brutas, erros = le_sitemap(args.sitemap, rede, 50000)
         erros_gerais += erros
-        sitemap_urls = list(dict.fromkeys(normaliza(u, barra) for u in brutas))
+        for u in dict.fromkeys(brutas):
+            try:
+                sitemap_urls.append(normaliza(u, barra))
+            except ValueError:
+                erros_gerais.append(f"sitemap {args.sitemap}: malformed URL ({u})")
+        sitemap_urls = list(dict.fromkeys(sitemap_urls))
 
     inicio = args.url or (f"{urlparse(args.sitemap).scheme}://{urlparse(args.sitemap).netloc}/")
     inicio = normaliza(inicio, barra)
@@ -326,7 +344,11 @@ def audita(args) -> dict:
         if resp.status_code != 200 or "html" not in tipo.lower() or not interno(final):
             resp.close()
             continue
-        html = decode_html(resp.content, tipo)
+        try:
+            html = decode_html(resp.content, tipo)
+        except requests.RequestException as exc:  # the connection dropped in the middle of the page
+            status[url] = pag["status"] = exc.__class__.__name__
+            continue
         pag["html"] = True
         soup = BeautifulSoup(html, PARSER)
         base_tag = soup.find("base", href=True)
@@ -549,6 +571,22 @@ def imprime(res: dict, achados: list[dict], limite: int) -> None:
     print("(Mechanical check. Thresholds are adjustable defaults, not an official search engine rule.)")
 
 
+def falha_do_inicio(res: dict) -> str:
+    """Why the start page was not read, or "". Without it, a clean report would be false."""
+    pag = res["paginas"].get(res["inicio"], {})
+    if pag.get("html"):
+        return ""
+    if pag.get("status") == "robots":
+        return "blocked by robots.txt"
+    if isinstance(pag.get("status"), str):
+        return pag["status"]
+    if pag.get("final_status", 200) != 200:
+        return f"HTTP {pag['final_status']}"
+    if pag.get("final") and host_de(pag["final"]) != host_de(res["inicio"]):
+        return f"it redirects to another site: {pag['final']}"
+    return "not an HTML page"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Internal link audit through a polite crawl of a single host.")
     ap.add_argument("url", nargs="?", help="start URL of the crawl")
@@ -577,6 +615,12 @@ def main() -> None:
             ap.error(f"invalid URL: {u}")
 
     res = audita(args)
+    motivo = falha_do_inicio(res)
+    if motivo:
+        for e in res["erros"]:
+            print(f"warning: {e}", file=sys.stderr)
+        print(f"error: could not read the start page {res['inicio']}: {motivo}", file=sys.stderr)
+        sys.exit(2)
     achados = analisa(res, args)
     imprime(res, achados, args.limite_lista)
 

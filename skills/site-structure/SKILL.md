@@ -24,6 +24,8 @@ S/internal_link_audit.py https://example.com --sitemap https://example.com/sitem
 
 Reports orphan pages (in the sitemap, with no internal link), click depth, pages below `--min-inlinks`, generic anchors, the same anchor pointing to different URLs and link status. `--body-only` builds the graph only from links in the main content, which shows what the menu and footer hide. `--max-urls 300`, `--max-depth`, `--trailing-slash keep|add|remove`, `--json`, `--strict`.
 
+Exit code 2 with "could not read the start page" means nothing was audited: give the user the reason printed and do not report the site as clean. A `warning: sitemap ...` line means the orphan list is missing or incomplete.
+
 ## 2. Sitemap lastmod
 
 ```

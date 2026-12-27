@@ -3,6 +3,7 @@
 
 Standard library only. Exit code 1 on any failure.
 """
+import gzip
 import http.server
 import json
 import os
@@ -243,6 +244,69 @@ def check_encoding():
         server.shutdown()
 
 
+class LinkSite(http.server.BaseHTTPRequestHandler):
+    """/ is a page; /down fails; /file is not HTML; /sitemap.xml.gz is an index of a sitemap with an image."""
+
+    def do_GET(self):  # noqa: N802
+        base = "http://127.0.0.1:%d" % self.server.server_port
+        ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+        status, kind, body = 200, "text/html", b'<main><a href="/linked">Linked page</a> <a href="http://x:bad/">x</a></main>'
+        if self.path == "/robots.txt":
+            kind, body = "text/plain", b"User-agent: *\nDisallow: /private\n"
+        elif self.path == "/down":
+            status, body = 500, b""
+        elif self.path == "/file":
+            kind, body = "application/pdf", b"%PDF"
+        elif self.path == "/sitemap.xml.gz":
+            kind = "application/gzip"
+            body = gzip.compress(f"<sitemapindex {ns}><sitemap><loc>{base}/pages.xml</loc></sitemap></sitemapindex>".encode())
+        elif self.path == "/cut.xml.gz":
+            kind, body = "application/gzip", gzip.compress(b"<urlset></urlset>")[:12]
+        elif self.path == "/pages.xml":
+            kind = "application/xml"
+            body = (f'<urlset {ns} xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
+                    f"<url><loc>{base}/</loc></url><url><loc>{base}/linked</loc></url><url><loc>{base}/orphan</loc>"
+                    f"<image:image><image:loc>{base}/photo</image:loc></image:image></url></urlset>").encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    do_HEAD = do_GET  # noqa: N815
+
+    def log_message(self, *_args):
+        pass
+
+
+def check_link_audit():
+    """An unread start page is an error, and the sitemap gives pages only, also when compressed."""
+    audit = os.path.join(SKILLS, "site-structure", "scripts", "internal_link_audit.py")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), LinkSite)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % server.server_port
+    try:
+        for path, reason in (("/down", "HTTP 500"), ("/private", "blocked by robots.txt"), ("/file", "not an HTML page")):
+            expect(f"link audit: start page {path}", [audit, base + path, "--delay", "0"],
+                   f"could not read the start page {base}{path}: {reason}", codes=(2,))
+        expect("link audit: truncated sitemap", [audit, base + "/", "--sitemap", base + "/cut.xml.gz", "--delay", "0"],
+               "invalid gzip data", codes=(0,))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "links.json")
+            expect("link audit: compressed sitemap", [audit, "--sitemap", base + "/sitemap.xml.gz", "--delay", "0",
+                                                      "--json", out], "sitemap: 3 URL(s)", codes=(0,))
+            if os.path.exists(out):
+                with open(out, encoding="utf-8") as f:
+                    data = json.load(f)
+                if data["sitemap"] != [base + p for p in ("/", "/linked", "/orphan")]:
+                    fail(f"link audit: sitemap {data['sitemap']}")
+                orphans = [x for x in data["findings"] if x["rule"].startswith("orphan")]
+                if len(orphans) != 1 or "/orphan" not in orphans[0]["message"]:
+                    fail(f"link audit: orphans {orphans}")
+    finally:
+        server.shutdown()
+
+
 def check_quality_rater():
     """Whole flow of the quality-rater on a local HTML file, with no network."""
     qr = os.path.join(SKILLS, "quality-rater", "scripts", "qr.py")
@@ -346,6 +410,7 @@ def main():
     check_examples()
     check_round_logger()
     check_encoding()
+    check_link_audit()
     check_quality_rater()
     check_help_language()
     if errors:
