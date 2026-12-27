@@ -12,12 +12,11 @@ Created and maintained by Lucas Ferraz, SEO and Generative Engine Optimization s
 
 ```mermaid
 flowchart LR
-  A["Plan"]:::core --> B["Write and review"]:::core --> C["Fix the site"]:::core --> D["Measure"]:::core
-  A --- A1["topical-map<br/>local-seo<br/>international-seo<br/>backlink-types"]:::item
-  B --- B1["geo-lint<br/>quality-rater<br/>snippet-check<br/>pt-br-prose-lint<br/>brazil-compliance"]:::item
-  C --- C1["ai-readiness<br/>schema-graph<br/>site-structure<br/>cannibalization<br/>website-checklists"]:::item
-  D --- D1["ai-visibility-measure<br/>ai-traffic"]:::item
-  classDef core fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff
+  A["<b>Plan</b><br/><br/>topical-map<br/>local-seo<br/>international-seo<br/>backlink-types"]:::item
+  B["<b>Write and review</b><br/><br/>geo-lint<br/>quality-rater<br/>snippet-check<br/>pt-br-prose-lint<br/>brazil-compliance"]:::item
+  C["<b>Fix the site</b><br/><br/>ai-readiness<br/>schema-graph<br/>site-structure<br/>cannibalization<br/>website-checklists"]:::item
+  D["<b>Measure</b><br/><br/>ai-visibility-measure<br/>ai-traffic"]:::item
+  A --> B --> C --> D
   classDef item fill:#dbe7f5,stroke:#1f3a5f,color:#10233b
 ```
 

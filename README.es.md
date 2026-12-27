@@ -12,12 +12,11 @@ Creado y mantenido por Lucas Ferraz, especialista en SEO y Generative Engine Opt
 
 ```mermaid
 flowchart LR
-  A["Planificar"]:::core --> B["Escribir y revisar"]:::core --> C["Corregir el sitio"]:::core --> D["Medir"]:::core
-  A --- A1["topical-map<br/>local-seo<br/>international-seo<br/>backlink-types"]:::item
-  B --- B1["geo-lint<br/>quality-rater<br/>snippet-check<br/>pt-br-prose-lint<br/>brazil-compliance"]:::item
-  C --- C1["ai-readiness<br/>schema-graph<br/>site-structure<br/>cannibalization<br/>website-checklists"]:::item
-  D --- D1["ai-visibility-measure<br/>ai-traffic"]:::item
-  classDef core fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff
+  A["<b>Planificar</b><br/><br/>topical-map<br/>local-seo<br/>international-seo<br/>backlink-types"]:::item
+  B["<b>Escribir y revisar</b><br/><br/>geo-lint<br/>quality-rater<br/>snippet-check<br/>pt-br-prose-lint<br/>brazil-compliance"]:::item
+  C["<b>Corregir el sitio</b><br/><br/>ai-readiness<br/>schema-graph<br/>site-structure<br/>cannibalization<br/>website-checklists"]:::item
+  D["<b>Medir</b><br/><br/>ai-visibility-measure<br/>ai-traffic"]:::item
+  A --> B --> C --> D
   classDef item fill:#dbe7f5,stroke:#1f3a5f,color:#10233b
 ```
 
