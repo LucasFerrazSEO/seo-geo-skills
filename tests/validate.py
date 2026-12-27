@@ -127,6 +127,9 @@ def check_examples():
                            ("anti_citation_directives_check.py", "directive")):
         expect(f"geo-lint: {script}", [s("geo-lint", "scripts", script), page], needle)
     expect("schema-graph: jsonld graph", [s("schema-graph", "scripts", "jsonld_graph_check.py"), page], "")
+    expect("schema-graph: .jsonld file",
+           [s("schema-graph", "scripts", "jsonld_graph_check.py"),
+            s("schema-graph", "templates", "advocacia.jsonld")], "1 graph(s) in 1 file(s)")
     expect("ai-traffic: crawler log",
            [s("ai-traffic", "scripts", "ai_crawler_log_parser.py"),
             s("ai-traffic", "examples", "access-example.log")], "GPTBot", codes=(0,))

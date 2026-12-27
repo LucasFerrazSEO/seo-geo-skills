@@ -8,7 +8,7 @@ also checks the minimum structural parity of `FAQPage`.
 
 WHAT IT DOES
     Reads one or more HTML files (extracts the
-    `<script type="application/ld+json">` blocks) or `.json` files with the
+    `<script type="application/ld+json">` blocks) or `.json`/`.jsonld` files with the
     JSON-LD itself, and runs five checks on each `@graph` found:
 
     1. every node has an `@id`;
@@ -166,7 +166,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         description="Validates the integrity of a JSON-LD @graph (HTML or JSON)."
     )
-    ap.add_argument("arquivos", nargs="+", metavar="files", help=".html or .json file(s)")
+    ap.add_argument("arquivos", nargs="+", metavar="files", help=".html, .json or .jsonld file(s)")
     ap.add_argument("--allow-external", "--permitir-externo", dest="permitir_externo", metavar="PREFIX", action="append", default=[],
                      help="external URL prefix accepted as a valid reference "
                           "(e.g. https://schema.org). Can be repeated.")
@@ -178,7 +178,7 @@ def main() -> None:
     relatorio = Relatorio()
     total_grafos = 0
     for caminho in args.arquivos:
-        eh_json = caminho.lower().endswith(".json")
+        eh_json = caminho.lower().endswith((".json", ".jsonld"))
         try:
             with open(caminho, encoding="utf-8") as fh:
                 conteudo = fh.read()
