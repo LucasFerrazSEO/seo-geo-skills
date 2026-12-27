@@ -75,16 +75,20 @@ def salva(caminho: str, rodadas: list[dict]) -> None:
 def cmd_log(args: argparse.Namespace) -> None:
     rodadas = carrega(args.arquivo)
 
+    posicoes = args.posicao or []
     marcas: list[dict] = []
     if args.ausente:
+        if posicoes:
+            print("Use --position or --absent, not both.", file=sys.stderr)
+            sys.exit(2)
         for nome in args.marca:
             marcas.append({"brand": nome, "mentioned": False, "position": None})
     else:
-        if len(args.marca) != len(args.posicao):
+        if len(args.marca) != len(posicoes):
             print("Each --brand needs a matching --position, in the same order "
                   "(or use --absent if no brand appeared).", file=sys.stderr)
             sys.exit(2)
-        for nome, pos in zip(args.marca, args.posicao):
+        for nome, pos in zip(args.marca, posicoes):
             marcas.append({"brand": nome, "mentioned": True, "position": pos})
 
     registro = {

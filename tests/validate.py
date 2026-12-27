@@ -3,12 +3,14 @@
 
 Standard library only. Exit code 1 on any failure.
 """
+import http.server
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, "skills")
@@ -127,9 +129,11 @@ def check_examples():
                            ("anti_citation_directives_check.py", "directive")):
         expect(f"geo-lint: {script}", [s("geo-lint", "scripts", script), page], needle)
     expect("schema-graph: jsonld graph", [s("schema-graph", "scripts", "jsonld_graph_check.py"), page], "")
-    expect("schema-graph: .jsonld file",
-           [s("schema-graph", "scripts", "jsonld_graph_check.py"),
-            s("schema-graph", "templates", "advocacia.jsonld")], "1 graph(s) in 1 file(s)")
+    templates = sorted(os.path.join(p, f) for p, _d, files in os.walk(s("schema-graph", "templates"))
+                       for f in files if f.endswith((".json", ".jsonld")))
+    expect("schema-graph: every template, .jsonld included",
+           [s("schema-graph", "scripts", "jsonld_graph_check.py")] + templates,
+           "47 graph(s) in 47 file(s)", codes=(0,))
     expect("ai-traffic: crawler log",
            [s("ai-traffic", "scripts", "ai_crawler_log_parser.py"),
             s("ai-traffic", "examples", "access-example.log")], "GPTBot", codes=(0,))
@@ -147,6 +151,96 @@ def check_examples():
     expect("ai-readiness: llms.txt lint",
            [s("ai-readiness", "scripts", "llms_txt_lint.py"),
             os.path.join(ROOT, "tests", "fixtures", "llms.txt")], "")
+
+
+def check_round_logger():
+    logger = os.path.join(SKILLS, "ai-visibility-measure", "scripts", "citation_round_logger.py")
+    with tempfile.TemporaryDirectory() as tmp:
+        rounds = os.path.join(tmp, "rounds.json")
+        log = [logger, "--file", rounds, "log", "--assistant", "chatgpt", "--prompt", "p", "--brand", "A"]
+        expect("round logger: brand without position", log, "needs a matching --position", codes=(2,))
+        expect("round logger: position and absent", log + ["--position", "1", "--absent"], "not both", codes=(2,))
+        if os.path.exists(rounds):
+            fail("round logger: refused round was written")
+        expect("round logger: valid round", log + ["--position", "2"], "Round recorded", codes=(0,))
+        expect("round logger: absent", log + ["--absent"], "Round recorded", codes=(0,))
+        expect("round logger: report", [logger, "--file", rounds, "report"], "1/2 round(s) (50%", codes=(0,))
+
+
+ACCENTED = "Manutenção e criação de páginas"
+
+
+class AccentedSite(http.server.BaseHTTPRequestHandler):
+    """/ is UTF-8 and /latin is Windows-1252, both without charset in the HTTP header."""
+
+    def do_GET(self):  # noqa: N802
+        path = self.path.split("?")[0]
+        body = ""
+        if path != "/robots.txt":
+            body = ("<html><head><title>%s</title></head><body><main><h1>%s</h1><p>%s</p>"
+                    '<a href="/latin">%s</a></main></body></html>' % ((ACCENTED,) * 4))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(body.encode("cp1252" if path == "/latin" else "utf-8"))
+
+    def log_message(self, *_args):
+        pass
+
+
+def check_encoding():
+    """Pages with no charset in the HTTP header keep their accents."""
+    copies = {}
+    for folder, _d, files in os.walk(SKILLS):
+        for fn in files:
+            if fn.endswith(".py"):
+                with open(os.path.join(folder, fn), encoding="utf-8") as f:
+                    m = re.search(r"^def decode_html\(.*?(?=^\S)", f.read(), re.S | re.M)
+                if m:
+                    copies[fn] = m.group(0).strip()
+    if len(copies) != 6 or len(set(copies.values())) != 1:
+        fail(f"decode_html: expected 6 identical copies, found {sorted(copies)}")
+        return
+    scope = {"re": re}
+    exec(next(iter(copies.values())), scope)  # noqa: S102
+    decode, text = scope["decode_html"], "ação"
+    for label, raw, header, expected in (
+            ("utf-8, nothing declared", text.encode(), "text/html", text),
+            ("utf-8 with BOM", text.encode("utf-8-sig"), "text/html", text),
+            ("utf-8 under a Latin-1 header", text.encode(), "text/html; charset=ISO-8859-1", text),
+            ("Windows-1252, nothing declared", "ação “x”".encode("cp1252"), "", "ação “x”"),
+            ("charset in the header", "日本".encode("shift_jis"), 'text/html; charset="Shift_JIS"', "日本"),
+            ("charset in the meta", b"<meta charset=iso-8859-2>" + "łó".encode("iso-8859-2"), "text/html",
+             "<meta charset=iso-8859-2>łó"),
+            ("unknown charset", text.encode(), "text/html; charset=nope", text)):
+        if decode(raw, header) != expected:
+            fail(f"decode_html, {label}: {decode(raw, header)!r}")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), AccentedSite)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % server.server_port
+    s = lambda *p: os.path.join(SKILLS, *p)  # noqa: E731
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            qr, out = s("quality-rater", "scripts", "qr.py"), os.path.join(tmp, "qr")
+            for page in ("/", "/latin"):
+                expect(f"encoding: page to markdown {page}",
+                       [s("ai-readiness", "scripts", "page_to_ai_markdown.py"), base + page], ACCENTED,
+                       cwd=tmp, codes=(0,))
+                run([qr, "collect", "--url", base + page, "--out", out])
+            for page_id in ("1", "2"):
+                expect(f"encoding: quality-rater page {page_id}", [qr, "sheet", page_id, "--out", out],
+                       "T: " + ACCENTED, codes=(0,))
+            links = os.path.join(tmp, "links.json")
+            run([s("site-structure", "scripts", "internal_link_audit.py"), base + "/", "--delay", "0",
+                 "--max-urls", "3", "--json", links])
+            with open(links, encoding="utf-8") as f:
+                anchors = [e["anchor"] for e in json.load(f)["edges"]]
+            if len(anchors) < 2 or set(anchors) != {ACCENTED}:
+                fail(f"internal_link_audit: anchors {anchors}")
+            else:
+                print("ok   encoding: internal link anchors")
+    finally:
+        server.shutdown()
 
 
 def check_quality_rater():
@@ -167,6 +261,25 @@ def check_quality_rater():
                 ("report", ["report"], "1 judged | Low 1"),
                 ("Portuguese command name as alias", ["notar", "1"], "PQ Low |")):
             expect(f"quality-rater: {label}", [qr] + args + out, needle, codes=(0,))
+        empty = os.path.join(tmp, "empty")
+        expect("quality-rater: triage of an empty folder", [qr, "triage", "--out", empty], "run collect first",
+               codes=(1,))
+        if os.path.exists(os.path.join(empty, "triage.csv")):
+            fail("quality-rater: triage of an empty folder wrote a file")
+        # --query is per page: page 2 has one, page 1 (collected before) and page 3 do not
+        for url, query in (("b", ["--query", "example term"]), ("c", [])):
+            run([qr, "collect", "--url", "https://example.com/" + url, "--html", page] + query + out)
+        for page_id, expected in (("1", False), ("2", True), ("3", False)):
+            _code, sheet = run([qr, "sheet", page_id] + out)
+            if ('Q: "example term"' in sheet) != expected:
+                fail(f"quality-rater: query in the sheet of page {page_id} should be {expected}")
+        expect("quality-rater: answer of a page without query", [qr, "answer", "3", answer] + out,
+               "3 ok (17 answers)", codes=(0,))
+        expect("quality-rater: new query on a collected page",
+               [qr, "collect", "--url", "https://example.com/", "--html", page, "--query", "other"] + out,
+               "collected 1 of 1", codes=(0,))
+        expect("quality-rater: new query discards the old answer", [qr, "rate", "1"] + out,
+               "no rubric answer", codes=(0,))
         for fn in ("site-report.md", "site-report.html"):
             if not any(fn in files for _p, _d, files in os.walk(tmp)):
                 fail(f"quality-rater: {fn} not written")
@@ -231,6 +344,8 @@ def main():
         check_skill(name)
     print(f"{len(names)} skills checked")
     check_examples()
+    check_round_logger()
+    check_encoding()
     check_quality_rater()
     check_help_language()
     if errors:

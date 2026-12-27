@@ -16,7 +16,7 @@ The reports and sheets are in English; deliver the summary in the user's languag
 
 ## One page
 
-1. `QR collect --url URL [--query "term"] [--locale pt-BR] --out DIR`. For a page that depends on JavaScript or blocks robots, export the DOM in the browser and use `--html file --url URL`.
+1. `QR collect --url URL [--query "term"] [--locale pt-BR] --out DIR`. For a page that depends on JavaScript or blocks robots, export the DOM in the browser and use `--html file --url URL`. `--query` applies only to the pages of that run; collecting a page again with another query discards its old answer.
 2. `QR rubric` once per session.
 3. `QR sheet ID`, then answer with `QR answer ID "k=v ... | note"`. A refused answer comes back with the reason: correct it and send again.
 4. `QR rate ID` and deliver the path of `report.html` (the `.md` beside it is the text version) with the rating line. Do not repeat the report in the chat.

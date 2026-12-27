@@ -90,6 +90,27 @@ REMOVER_NO_CORPO = ("nav", "header", "footer", "aside", "[role=navigation]", "[r
 
 
 # --------------------------------------------------------------------------- network
+def decode_html(raw: bytes, content_type: str = "") -> str:
+    """Page bytes to text. Uses the charset of the HTTP header, then the one in the
+    first 2048 bytes of the HTML. With none, or with Latin-1 (often a server default
+    that is wrong), tries UTF-8 and falls back to Windows-1252."""
+    m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type or "", re.I)
+    if m:
+        name = m.group(1).lower()
+    else:
+        m = re.search(rb"<meta[^>]+charset\s*=\s*[\"']?([\w.:-]+)", raw[:2048], re.I)
+        name = m.group(1).decode("ascii", "replace").lower() if m else ""
+    if name and name not in ("iso-8859-1", "latin1", "latin-1", "windows-1252", "cp1252", "us-ascii"):
+        try:
+            return raw.decode(name, "replace").lstrip("\ufeff")
+        except LookupError:
+            pass
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
+
+
 class Rede:
     def __init__(self, delay: float, timeout: float):
         self.delay = max(0.0, delay)
@@ -305,7 +326,7 @@ def audita(args) -> dict:
         if resp.status_code != 200 or "html" not in tipo.lower() or not interno(final):
             resp.close()
             continue
-        html = resp.text
+        html = decode_html(resp.content, tipo)
         pag["html"] = True
         soup = BeautifulSoup(html, PARSER)
         base_tag = soup.find("base", href=True)

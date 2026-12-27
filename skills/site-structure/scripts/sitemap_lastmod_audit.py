@@ -134,6 +134,27 @@ def parse_data_livre(valor: str) -> datetime | None:
 # ---------------------------------------------------------------------------
 # Network
 # ---------------------------------------------------------------------------
+def decode_html(raw: bytes, content_type: str = "") -> str:
+    """Page bytes to text. Uses the charset of the HTTP header, then the one in the
+    first 2048 bytes of the HTML. With none, or with Latin-1 (often a server default
+    that is wrong), tries UTF-8 and falls back to Windows-1252."""
+    m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type or "", re.I)
+    if m:
+        name = m.group(1).lower()
+    else:
+        m = re.search(rb"<meta[^>]+charset\s*=\s*[\"']?([\w.:-]+)", raw[:2048], re.I)
+        name = m.group(1).decode("ascii", "replace").lower() if m else ""
+    if name and name not in ("iso-8859-1", "latin1", "latin-1", "windows-1252", "cp1252", "us-ascii"):
+        try:
+            return raw.decode(name, "replace").lstrip("\ufeff")
+        except LookupError:
+            pass
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
+
+
 class Cliente:
     def __init__(self, delay: float):
         self.s = requests.Session()
@@ -321,10 +342,9 @@ def verifica(cli: Cliente, e: Entrada, tolerancia: float) -> None:
     lm_header = r.headers.get("Last-Modified", "")
     v["last_modified_header"] = lm_header
     if "html" in r.headers.get("Content-Type", "").lower():
-        r.encoding = r.encoding if r.encoding and r.encoding.lower() != "iso-8859-1" else r.apparent_encoding
         leitor = LeitorHead()
         try:
-            leitor.feed(r.text)
+            leitor.feed(decode_html(r.content, r.headers.get("Content-Type", "")))
         except Exception:  # noqa: BLE001
             pass
         v["canonical"] = urljoin(e.loc, leitor.canonical) if leitor.canonical else ""

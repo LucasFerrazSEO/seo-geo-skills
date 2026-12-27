@@ -68,20 +68,40 @@ def _indice(out):
     return _ler(os.path.join(out, "index.json"), {"pages": [], "locale": "pt-BR"})
 
 
+def decode_html(raw: bytes, content_type: str = "") -> str:
+    """Page bytes to text. Uses the charset of the HTTP header, then the one in the
+    first 2048 bytes of the HTML. With none, or with Latin-1 (often a server default
+    that is wrong), tries UTF-8 and falls back to Windows-1252."""
+    m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type or "", re.I)
+    if m:
+        name = m.group(1).lower()
+    else:
+        m = re.search(rb"<meta[^>]+charset\s*=\s*[\"']?([\w.:-]+)", raw[:2048], re.I)
+        name = m.group(1).decode("ascii", "replace").lower() if m else ""
+    if name and name not in ("iso-8859-1", "latin1", "latin-1", "windows-1252", "cp1252", "us-ascii"):
+        try:
+            return raw.decode(name, "replace").lstrip("\ufeff")
+        except LookupError:
+            pass
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
+
+
 def _baixar(url):
     try:
         import requests
         r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.6"}, timeout=30)
-        r.encoding = r.apparent_encoding if (r.encoding or "").lower() in ("iso-8859-1", "") else r.encoding
-        return r.status_code, r.url, dict(r.headers), r.text
+        return r.status_code, r.url, dict(r.headers), decode_html(r.content, r.headers.get("Content-Type", ""))
     except ImportError:
         from urllib.request import Request, urlopen
         from urllib.error import HTTPError
         try:
             with urlopen(Request(url, headers={"User-Agent": UA}), timeout=30) as r:
-                return r.status, r.geturl(), dict(r.headers), r.read().decode("utf-8", "replace")
+                return r.status, r.geturl(), dict(r.headers), decode_html(r.read(), r.headers.get("Content-Type", ""))
         except HTTPError as e:
-            return e.code, url, dict(e.headers), e.read().decode("utf-8", "replace")
+            return e.code, url, dict(e.headers), decode_html(e.read(), e.headers.get("Content-Type", ""))
 
 
 def _sitemap(url, visto=None, teto=5000):
@@ -122,8 +142,7 @@ def cmd_coletar(a):
     out = a.out
     idx = _indice(out)
     idx["locale"] = a.locale
-    if a.query:
-        idx["query"] = a.query
+    idx.pop("query", None)  # older folders kept one query for every page
     urls = list(a.url or [])
     if a.lista:
         with open(a.lista, encoding="utf-8") as f:
@@ -141,7 +160,8 @@ def cmd_coletar(a):
     novos = 0
     for n, u in enumerate(urls):
         reg = por_url.get(u)
-        if reg and not a.refazer and os.path.exists(os.path.join(_pasta(out, reg["id"]), "facts.json")):
+        troca_query = bool(reg and a.query and a.query != reg.get("query"))
+        if reg and not a.refazer and not troca_query and os.path.exists(os.path.join(_pasta(out, reg["id"]), "facts.json")):
             continue
         if a.html:
             with open(a.html, encoding="utf-8", errors="replace") as f:
@@ -164,18 +184,18 @@ def cmd_coletar(a):
         fatos["requested_url"] = u
         fatos["collected"] = date.today().isoformat()
         h = hashlib.sha1(S.mc_texto(bl).encode("utf-8")).hexdigest()[:12]
-        mudou = reg.get("hash") != h
+        mudou = reg.get("hash") != h or troca_query
         reg.update(hash=h, status=st, words=fatos["mc_words"])
         if a.query:  # query per page: allows different queries in the same folder
             reg["query"] = a.query
         _gravar(os.path.join(pasta, "facts.json"), fatos)
         _gravar(os.path.join(pasta, "mc.txt"), S.mc_texto(bl))
-        _gravar(os.path.join(pasta, "sheet.txt"), R.ficha(reg["id"], fatos, mc, afirm, a.query or idx.get("query")))
+        _gravar(os.path.join(pasta, "sheet.txt"), R.ficha(reg["id"], fatos, mc, afirm, reg.get("query")))
         _gravar(os.path.join(pasta, "claims.json"), afirm)
         _gravar(os.path.join(pasta, "sk.json"), G.esboco(S.mc_texto(bl)))
         with gzip.open(os.path.join(pasta, "page.html.gz"), "wt", encoding="utf-8") as f:
             f.write(html)
-        if mudou:  # new content invalidates the old judgement
+        if mudou:  # new content or a new query invalidates the old judgement
             for velho in ("answer.json", "rating.json"):
                 try:
                     os.remove(os.path.join(pasta, velho))
@@ -195,6 +215,8 @@ def cmd_triagem(a):
         f = _ler(os.path.join(_pasta(a.out, p["id"]), "facts.json"))
         if f:
             fat[p["id"]] = f
+    if not fat:
+        sys.exit("no collected page in %s: run collect first" % a.out)
     dup = G.quase_iguais({i: _ler(os.path.join(_pasta(a.out, i), "sk.json"), []) for i in fat})
     grupos = {}
     for i, f in fat.items():
@@ -254,7 +276,7 @@ def cmd_responder(a):
     for i, linha in pares:
         afirm = _ler(os.path.join(_pasta(a.out, i), "claims.json"), [])
         ix = _indice(a.out)
-        tem_q = any(p.get("query") for p in ix["pages"] if p["id"] == i) or bool(ix.get("query"))
+        tem_q = any(p.get("query") for p in ix["pages"] if p["id"] == i)
         resp, erros = R.ler_resposta(linha, len(afirm), tem_q)
         if erros:
             print("%d REFUSED: %s" % (i, "; ".join(erros)))
@@ -288,7 +310,7 @@ def cmd_notar(a):
                 print("%d has no rubric answer: code check only, %s" % (i, G.pre_nota(f, dup.get(i))["label"]))
             continue
         afirm = _ler(os.path.join(_pasta(a.out, i), "claims.json"), [])
-        q = next((p.get("query") for p in idx["pages"] if p["id"] == i), None) or idx.get("query")
+        q = next((p.get("query") for p in idx["pages"] if p["id"] == i), None)
         nota = G.notar(f, resp, rep, dup.get(i), afirm, q)
         _gravar(os.path.join(_pasta(a.out, i), "rating.json"), nota)
         nota["reputation_sources"] = (rep or {}).get("sources")
