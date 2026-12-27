@@ -1,6 +1,6 @@
 ---
 name: schema-graph
-description: Validate and build Schema.org JSON-LD as one connected @graph. Use when the user wants structured data reviewed for missing or duplicated @id, dangling references and isolated nodes, wants the sameAs of an Organization or Person audited (dead profiles, redirects, Wikidata mismatch), or needs a complete JSON-LD starting point for a Brazilian local business, clinic, law firm, accounting firm, real estate agency, agency, blog or news site. The scripts validate; you edit. Do not use to guess rich result eligibility.
+description: Validate and build Schema.org JSON-LD as one connected @graph. Use when the user wants structured data reviewed for missing or duplicated @id, dangling references and isolated nodes, wants the sameAs of an Organization or Person audited (dead profiles, redirects, Wikidata mismatch), or needs a complete JSON-LD starting point for a Brazilian local business, clinic, law firm, accounting firm, real estate agency, agency, blog or news site, or an international template for a store, product, course, event, job posting, recipe, software, video, podcast, Q&A, nonprofit or multi-location business. The scripts validate; you edit. Do not use to guess rich result eligibility.
 license: MIT
 ---
 
@@ -28,13 +28,13 @@ S/entity_sameas_check.py https://example.com --json report.json
 
 `jsonld_graph_check.py` takes `.html` or `.json`, one or many files, and reports missing `@id`, duplicated `@id`, references to an `@id` that no node declares, and nodes that nothing points to. `--permitir-externo https://schema.org` accepts an external prefix as a valid reference.
 
-`entity_sameas_check.py` audits `Organization` and `Person` nodes: dead or redirected `sameAs` URLs, profiles that do not match the entity, Wikidata conference and `@id` consistency across pages (`--urls url1 url2 ...`). `--sem-wikidata` skips the Wikidata API. `--todos` also audits nodes with no `@id`.
+`entity_sameas_check.py` audits `Organization` and `Person` nodes: dead or redirected `sameAs` URLs, profiles that do not match the entity, a Wikidata check and `@id` consistency across pages (`--urls url1 url2 ...`). `--sem-wikidata` skips the Wikidata API. `--todos` also audits nodes with no `@id`.
 
 Fix errors in this order: duplicated `@id`, dangling reference, isolated node, `sameAs`.
 
 ## Build new markup
 
-1. Pick the closest file in `T/` (for example `clinica-medica.jsonld`, `advocacia.jsonld`, `contabilidade.jsonld`, `imobiliaria.jsonld`, `blog-de-conteudo.jsonld`, `portal-de-noticias.jsonld`).
+1. Pick the closest file in `T/` (for example `clinica-medica.jsonld`, `advocacia.jsonld`, `contabilidade.jsonld`, `imobiliaria.jsonld`, `blog-de-conteudo.jsonld`, `portal-de-noticias.jsonld`). Outside Brazil, or for a type not covered there, use `T/international/`: `ecommerce/`, `education/`, `events/`, `health/`, `jobs/`, `news/`, `nonprofit/`, `page-types/` (FAQ, how-to, video, podcast, dataset, review, Q&A), `person/`, `real-estate/`, `recipes/`, `saas-software/` and `service-business/`.
 2. Read `references/campos-por-segmento.md` for the fields that matter in that segment and `references/erros-comuns.md` before editing.
 3. Replace every placeholder with data the user gave or that is on the site. Ask for what is missing; remove the field if there is no answer.
 4. Keep one `@graph` per page. Reuse the same `@id` for the same entity across the site (`https://example.com/#organization`).

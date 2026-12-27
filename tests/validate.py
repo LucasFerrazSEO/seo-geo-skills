@@ -69,15 +69,18 @@ def check_skill(name):
     for script in set(re.findall(r"S/([\w]+\.py)", text)):
         if not os.path.isfile(os.path.join(folder, "scripts", script)):
             fail(f"{name}: SKILL.md mentions scripts/{script}, not found")
-    # every script compiles and answers --help
+    # every script compiles
     sdir = os.path.join(folder, "scripts")
     if os.path.isdir(sdir):
         for fn in sorted(os.listdir(sdir)):
             if not fn.endswith(".py"):
                 continue
-            code, out = run(["-m", "py_compile", os.path.join(sdir, fn)])
-            if code:
-                fail(f"{name}/{fn}: does not compile: {out[:200]}")
+            with open(os.path.join(sdir, fn), encoding="utf-8") as f:
+                source = f.read()
+            try:
+                compile(source, fn, "exec")
+            except SyntaxError as e:
+                fail(f"{name}/{fn}: does not compile: {e}")
     for dirpath, _dirs, files in os.walk(folder):
         for fn in files:
             if fn.endswith((".json", ".jsonld")):
@@ -122,13 +125,61 @@ def check_examples():
                    "faq_schema_parity_check.py", "anti_citation_directives_check.py"):
         expect(f"geo-lint: {script}", [s("geo-lint", "scripts", script), page], "")
     expect("schema-graph: jsonld graph", [s("schema-graph", "scripts", "jsonld_graph_check.py"), page], "")
+    expect("ai-traffic: crawler log",
+           [s("ai-traffic", "scripts", "ai_crawler_log_parser.py"),
+            s("ai-traffic", "examples", "access-example.log")], "GPTBot", codes=(0,))
+    expect("ai-traffic: GA4 referrers",
+           [s("ai-traffic", "scripts", "ai_referrer_report.py"),
+            s("ai-traffic", "examples", "ga4-traffic-acquisition-example.csv")], "chatgpt", codes=(0,))
+    expect("ai-traffic: GA4 regex",
+           [s("ai-traffic", "scripts", "ai_referrer_report.py"), "--print-regex"], "perplexity", codes=(0,))
+    expect("snippet-check: pixel width",
+           [s("snippet-check", "scripts", "snippet_pixel_measure.py"), "--titulo", "Example title"],
+           "px", codes=(0,))
     expect("ai-readiness: llms.txt lint",
            [s("ai-readiness", "scripts", "llms_txt_lint.py"),
             os.path.join(ROOT, "tests", "fixtures", "llms.txt")], "")
 
 
+def check_data():
+    """Counts stated in the README and in SKILL.md must match the data."""
+    def load(*p):
+        with open(os.path.join(SKILLS, *p), encoding="utf-8") as f:
+            return json.load(f)
+
+    def count(label, value, expected):
+        if value != expected:
+            fail(f"{label}: {value}, the documentation says {expected}")
+
+    directories = load("local-seo", "data", "directories.json")["directories"]
+    count("directories", len(directories), 326)
+    count("directory countries", len({d["country"] for d in directories} - {"INTL"}), 14)
+    count("profile fields", len(load("local-seo", "data", "business-profile-fields.json")["fields"]), 26)
+    count("review platforms", len(load("local-seo", "data", "review-policies.json")["platforms"]), 11)
+    count("international cases", len(load("international-seo", "data", "cases.json")["cases"]), 16)
+    count("url structures", len(load("international-seo", "data", "url-structures.json")["sites"]), 14)
+    count("backlink types", len(load("backlink-types", "data", "backlinks.json")["types"]), 29)
+    count("prompts", len(load("ai-visibility-measure", "data", "prompts.json")["prompts"]), 374)
+    count("councils", len(load("brazil-compliance", "data", "professions.json")["councils"]), 11)
+    count("sectors", len(load("brazil-compliance", "data", "sectors.json")["sectors"]), 14)
+    count("requirements", len(load("brazil-compliance", "data", "website-obligations.json")["requirements"]), 39)
+    count("checklists", len(os.listdir(os.path.join(SKILLS, "website-checklists", "checklists"))), 20)
+    templates = os.path.join(SKILLS, "schema-graph", "templates")
+    count("Brazilian templates", len([f for f in os.listdir(templates) if f.endswith(".jsonld")]), 12)
+    count("international templates",
+          sum(len(f) for _p, _d, f in os.walk(os.path.join(templates, "international"))), 35)
+    # every file named in the website-checklists tables exists
+    folder = os.path.join(SKILLS, "website-checklists")
+    existing = {f for _p, _d, files in os.walk(folder) for f in files}
+    with open(os.path.join(folder, "SKILL.md"), encoding="utf-8") as f:
+        for name in set(re.findall(r"`([\w-]+\.md)`", f.read())):
+            if name not in existing:
+                fail(f"website-checklists: {name} not found")
+
+
 def main():
     check_manifests()
+    check_data()
     names = sorted(d for d in os.listdir(SKILLS) if os.path.isdir(os.path.join(SKILLS, d)))
     for name in names:
         check_skill(name)

@@ -2,7 +2,7 @@
 
 [English](README.md) | [Português](README.pt-BR.md) | **Español**
 
-Diez skills de SEO y de Generative Engine Optimization (GEO) para Claude Code y para otros agentes que leen `SKILL.md`. En cada skill un script mide y el modelo informa. El hallazgo sale de código que puedes leer, ejecutar y poner en CI, y el agente lo explica y propone la corrección.
+Dieciséis skills de SEO y de Generative Engine Optimization (GEO) para Claude Code y para otros agentes que leen `SKILL.md`. El agente trabaja con evidencia. Once skills ejecutan scripts que miden, y el hallazgo sale de código que puedes leer, ejecutar y poner en CI. Cinco responden a partir de datos verificados, guías y listas de control, con la fuente de cada regla.
 
 Por [Lucas Ferraz](https://lucasferraz.com), especialista en SEO y GEO en Brasil desde 2007. Código bajo MIT, datos bajo CC BY 4.0. Para citar, consulta [Cómo citar](#cómo-citar).
 
@@ -29,10 +29,16 @@ pip install -r requirements.txt
 |---|---|---|
 | [`geo-lint`](skills/geo-lint/SKILL.md) | "¿La búsqueda con IA puede citar esta página?" | 5 comprobaciones sin red: longitud de párrafo y aperturas vagas, apertura de sección que se sostiene sola, estructura de encabezados, FAQ visible frente a `FAQPage`, directivas `nosnippet` |
 | [`ai-readiness`](skills/ai-readiness/SKILL.md) | "¿GPTBot y ClaudeBot pueden leer mi sitio?" | nota técnica de 0 a 100, robots.txt frente a una lista de bots de IA con fuente, validador de llms.txt, página como texto |
-| [`schema-graph`](skills/schema-graph/SKILL.md) | "¿Mi JSON-LD está conectado?" | integridad del `@graph` (`@id`, referencias, nodos aislados), auditoría de `sameAs` con Wikidata, 12 plantillas de JSON-LD para empresas brasileñas |
+| [`schema-graph`](skills/schema-graph/SKILL.md) | "¿Mi JSON-LD está conectado?" | integridad del `@graph` (`@id`, referencias, nodos aislados), auditoría de `sameAs` con Wikidata, 12 plantillas de JSON-LD para empresas brasileñas y 35 internacionales |
 | [`cannibalization`](skills/cannibalization/SKILL.md) | "¿Estas dos páginas compiten entre sí?" | exportación de Search Console dividida por URL, coincidencia del top 10 entre búsquedas, tipo de página dominante en una página de resultados |
 | [`site-structure`](skills/site-structure/SKILL.md) | "¿Qué páginas están huérfanas o duplicadas?" | rastreo de enlaces internos, auditoría de `lastmod` del sitemap, páginas y secciones casi duplicadas sin el texto de la plantilla |
 | [`ai-visibility-measure`](skills/ai-visibility-measure/SKILL.md) | "¿ChatGPT y Gemini recomiendan mi marca?" | protocolo abierto de medición, 374 prompts para 25 nichos en tres idiomas, registro y resumen de rondas |
+| [`ai-traffic`](skills/ai-traffic/SKILL.md) | "¿Los bots de IA visitan mi sitio, y cuántas visitas llegan de ChatGPT?" | accesos de bots de IA en el log del servidor, sesiones y conversiones desde asistentes de IA en una exportación de GA4, regex para un grupo de canales de GA4 |
+| [`snippet-check`](skills/snippet-check/SKILL.md) | "¿Google va a cortar mi título?" | ancho estimado en píxeles del título y la descripción en escritorio y móvil, existencia y tamaño real de la `og:image` |
+| [`local-seo`](skills/local-seo/SKILL.md) | "¿Dónde registro mi empresa?" | 326 directorios en 14 países, 26 campos del Perfil de Empresa en Google con límites y reglas, políticas de reseñas de 11 plataformas |
+| [`international-seo`](skills/international-seo/SKILL.md) | "¿Mi hreflang está bien?" | guía con fuentes oficiales, 16 casos con su tipo de evidencia, estructura de URL de 14 sitios grandes, ejemplos correctos |
+| [`backlink-types`](skills/backlink-types/SKILL.md) | "¿Este enlace es seguro?" | 29 tipos de enlace y mención con quién habla, `rel` exigido, efecto en SEO y GEO y riesgo |
+| [`website-checklists`](skills/website-checklists/SKILL.md) | "¿Qué reviso antes de lanzar el sitio?" | 20 listas de control, del dominio a la tienda en línea, y plantillas de briefing, onboarding e informe mensual en tres idiomas |
 | [`topical-map`](skills/topical-map/SKILL.md) | "¿Qué páginas debe tener este sitio?" | formato abierto de mapa con JSON Schema y CLI validadora (`validate`, `render`, `coverage`, `diff`) |
 | [`quality-rater`](skills/quality-rater/SKILL.md) | "Evalúa esta página como un quality rater" | hechos de la página extraídos por código, rúbrica cerrada, reglas de nota de las Search Quality Rater Guidelines de Google, informe en HTML de una página o del sitio entero |
 | [`pt-br-prose-lint`](skills/pt-br-prose-lint/SKILL.md) | "Este texto está com cara de genérico?" | seis patrones estructurales en portugués de Brasil, densidad de palabra clave y n-gramas más frecuentes |
@@ -40,11 +46,11 @@ pip install -r requirements.txt
 
 ## Cómo funciona
 
-Cada skill es una carpeta con un `SKILL.md`, los scripts que llama y los datos que lee.
+Cada skill es una carpeta con un `SKILL.md` y los scripts que llama o los datos que lee.
 
 1. Pides en lenguaje común. El agente elige la skill por su descripción.
-2. El agente ejecuta el script sobre tu archivo, URL o exportación.
-3. El script imprime lo que encontró. El agente lo informa en tu idioma y propone el cambio.
+2. El agente ejecuta el script sobre tu archivo, URL o exportación, o consulta la regla en los datos.
+3. El agente informa lo encontrado en tu idioma, con la evidencia o la fuente, y propone el cambio.
 
 El agente recibe la instrucción de no añadir hallazgos propios en nombre de un script, de no inventar números y de no prometer resultados. Todo umbral es un valor por defecto que cambias por parámetro, y ninguno se presenta como número usado por un buscador.
 
@@ -57,11 +63,11 @@ El agente recibe la instrucción de no añadir hallazgos propios en nombre de un
 
 ## Idioma
 
-Los archivos `SKILL.md` están en inglés. Los mensajes de los scripts y el informe de quality rater salen en portugués de Brasil, y el agente responde en tu idioma. Las heurísticas de `pt-br-prose-lint` y las listas de muletillas de `geo-lint` son propias del portugués. Los datos de `ai-visibility-measure` y `brazil-compliance` están en inglés, portugués y español.
+Los archivos `SKILL.md` están en inglés. Los mensajes de los scripts y el informe de quality rater salen en portugués de Brasil, y el agente responde en tu idioma. Las heurísticas de `pt-br-prose-lint` y las listas de muletillas de `geo-lint` son propias del portugués. Los datos de `ai-visibility-measure`, `brazil-compliance`, `local-seo`, `international-seo` y `backlink-types` están en inglés, portugués y español. Las listas de `website-checklists` están en portugués de Brasil, y sus plantillas, en los tres idiomas.
 
-## De dónde vienen los scripts
+## De dónde vienen los scripts y los datos
 
-Cada script es una copia fijada de una herramienta de código abierto del mismo autor, mantenida en su propio repositorio con documentación completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). Este plugin cambia por versión. Consulta el [CHANGELOG.md](CHANGELOG.md).
+Los scripts y los datos son copias fijadas de 39 repositorios abiertos del mismo autor, cada uno con documentación completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). La excepción es `quality-rater`, publicada primero aquí. Este plugin cambia por versión. Consulta el [CHANGELOG.md](CHANGELOG.md).
 
 ## Pruebas
 
@@ -77,4 +83,4 @@ Metadatos de cita en [CITATION.cff](CITATION.cff).
 
 ## Licencia
 
-Código: [MIT](LICENSE). Archivos de datos (`*.json` en `data/`, `ai_bots.json`, el protocolo de medición y las plantillas de JSON-LD): [CC BY 4.0](LICENSE-DATA).
+Código y plantillas de JSON-LD: [MIT](LICENSE). Datos y textos (`*.json` en `data/`, `ai_bots.json`, el protocolo de medición, la especificación del topical map, la guía internacional, las listas de control y las plantillas de documentos): [CC BY 4.0](LICENSE-DATA).

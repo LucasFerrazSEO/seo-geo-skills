@@ -1,6 +1,6 @@
 {
   "name": "seo-geo-skills",
-  "description": "SEO and GEO skills for Claude Code where scripts measure and the model reports: GEO lint, AI crawler readiness, JSON-LD graph, cannibalization, internal links and sitemaps, AI visibility measurement, topical map, quality rater, Brazilian Portuguese prose lint and Brazil compliance.",
+  "description": "16 SEO and GEO skills backed by scripts and checked data: GEO lint, AI crawler readiness, AI traffic, AI visibility measurement, JSON-LD graph, cannibalization, internal links and sitemaps, snippet width, local SEO, hreflang, backlink types, topical map, website checklists, quality rater, Brazilian Portuguese prose lint and Brazil compliance.",
   "version": "1.0.0",
   "author": {
     "name": "Lucas Ferraz",
