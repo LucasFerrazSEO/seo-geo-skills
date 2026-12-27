@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it as below."
+type: software
+title: "SEO and GEO skills for Claude Code"
+abstract: "Claude Code SEO skills: 10 SEO and Generative Engine Optimization (GEO) skills where scripts measure and the model reports (GEO lint, AI crawler readiness, JSON-LD graph, cannibalization, internal links and sitemaps, AI visibility measurement, topical map, quality rater, Brazilian Portuguese prose lint, Brazil compliance). Python, MIT, by Lucas Ferraz."
+authors:
+  - family-names: Ferraz
+    given-names: Lucas
+    orcid: "https://orcid.org/0009-0004-1265-7226"
+    website: "https://lucasferraz.com"
+version: 1.0.0
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/LucasFerrazSEO/seo-geo-skills"
+url: "https://lucasferraz.com"
+keywords:
+  - seo
+  - generative-engine-optimization
+  - geo
+  - claude-code
+  - agent-skills
+  - ai-search
+  - technical-seo
+  - schema-org
+  - e-e-a-t
+  - python

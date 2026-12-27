@@ -1,0 +1,94 @@
+# Skills de SEO e GEO para Claude Code
+
+[English](README.md) | **Português** | [Español](README.es.md)
+
+Dez skills de SEO e de Generative Engine Optimization (GEO) para o Claude Code e para outros agentes que leem `SKILL.md`. Em toda skill um script mede e o modelo relata. O achado sai de código que você pode ler, rodar e colocar no CI, e o agente explica o achado e propõe a correção.
+
+Por [Lucas Ferraz](https://lucasferraz.com), especialista em SEO e GEO no Brasil desde 2007. Código sob MIT, dados sob CC BY 4.0. Para citar, veja [Como citar](#como-citar).
+
+## Instalação
+
+No Claude Code:
+
+```
+/plugin marketplace add LucasFerrazSEO/seo-geo-skills
+/plugin install seo-geo-skills@seo-geo-skills
+```
+
+Em outro agente, copie a pasta da skill desejada de `skills/` para o diretório de skills do agente. Cada pasta funciona sozinha.
+
+Python 3.9 ou mais novo. A maior parte dos scripts usa só a biblioteca padrão. Os que buscam páginas pedem:
+
+```
+pip install -r requirements.txt
+```
+
+## Skills
+
+| Skill | Pergunte | O que roda |
+|---|---|---|
+| [`geo-lint`](skills/geo-lint/SKILL.md) | "A busca por IA consegue citar esta página?" | 5 checagens sem rede: tamanho de parágrafo e abertura vaga, abertura de seção que se sustenta sozinha, estrutura de headings, FAQ visível contra `FAQPage`, diretivas `nosnippet` |
+| [`ai-readiness`](skills/ai-readiness/SKILL.md) | "O GPTBot e o ClaudeBot conseguem ler meu site?" | nota técnica de 0 a 100, robots.txt contra uma lista de robôs de IA com fonte, validador de llms.txt, página em texto |
+| [`schema-graph`](skills/schema-graph/SKILL.md) | "Meu JSON-LD está conectado?" | integridade do `@graph` (`@id`, referências, nós soltos), auditoria de `sameAs` com Wikidata, 12 modelos de JSON-LD para empresas brasileiras |
+| [`cannibalization`](skills/cannibalization/SKILL.md) | "Estas duas páginas competem entre si?" | export do Search Console dividido por URL, sobreposição do top 10 entre buscas, tipo de página dominante em uma página de resultados |
+| [`site-structure`](skills/site-structure/SKILL.md) | "Quais páginas estão órfãs ou duplicadas?" | rastreamento de links internos, auditoria de `lastmod` do sitemap, páginas e seções quase duplicadas sem o texto do template |
+| [`ai-visibility-measure`](skills/ai-visibility-measure/SKILL.md) | "O ChatGPT e o Gemini recomendam minha marca?" | protocolo aberto de medição, 374 prompts para 25 nichos em três idiomas, registro e resumo de rodadas |
+| [`topical-map`](skills/topical-map/SKILL.md) | "Quais páginas este site deve ter?" | formato aberto de mapa com JSON Schema e CLI validadora (`validate`, `render`, `coverage`, `diff`) |
+| [`quality-rater`](skills/quality-rater/SKILL.md) | "Avalie esta página como um quality rater" | fatos da página extraídos por código, rubrica fechada, regras de nota das Search Quality Rater Guidelines do Google, relatório em HTML de uma página ou do site inteiro |
+| [`pt-br-prose-lint`](skills/pt-br-prose-lint/SKILL.md) | "Este texto está com cara de genérico?" | seis padrões estruturais em português do Brasil, densidade de keyword e n-gramas mais frequentes |
+| [`brazil-compliance`](skills/brazil-compliance/SKILL.md) | "Médico pode publicar foto de antes e depois?" | regras de publicidade de 11 conselhos profissionais e 14 setores regulados, 39 obrigações legais de um site de empresa, cada uma com a norma oficial |
+
+## Como funciona
+
+Cada skill é uma pasta com um `SKILL.md`, os scripts que ela chama e os dados que ela lê.
+
+1. Você pede em linguagem comum. O agente escolhe a skill pela descrição.
+2. O agente roda o script no seu arquivo, URL ou export.
+3. O script imprime o que encontrou. O agente relata e propõe a mudança.
+
+O agente recebe a instrução de não acrescentar achado próprio em nome de um script, de não inventar número e de não prometer resultado. Todo limiar é um padrão que você muda por parâmetro, e nenhum é apresentado como número usado por um buscador.
+
+Você também pode rodar qualquer script direto:
+
+```
+python skills/geo-lint/scripts/citability_lint.py pagina.html --strict
+python skills/cannibalization/scripts/gsc_cannibalization_finder.py skills/cannibalization/examples/gsc-export-example.csv
+cd skills/topical-map && python -m topicalmap validate templates/topical-map.json
+```
+
+## O que este plugin não faz
+
+- Não promete posição no Google nem citação por sistemas de IA. As checagens removem obstáculos conhecidos e descrevem o que foi medido.
+- Não escreve o seu conteúdo. As skills revisam, medem e planejam.
+- Não chama API paga. Um parâmetro opcional (`serp_overlap.py --fetch`) usa uma chave de API de busca, se você tiver.
+- A `brazil-compliance` é uma checagem de conteúdo com a fonte oficial de cada regra. Não é orientação jurídica.
+
+## Idioma
+
+Os arquivos `SKILL.md` estão em inglês. As mensagens dos scripts e o relatório da quality rater saem em português do Brasil, e o agente responde no seu idioma. As heurísticas da `pt-br-prose-lint` e as listas de muletas da `geo-lint` são próprias do português. Os dados da `ai-visibility-measure` e da `brazil-compliance` estão em inglês, português e espanhol.
+
+## De onde vêm os scripts
+
+Cada script é uma cópia fixada de uma ferramenta de código aberto do mesmo autor, mantida em repositório próprio com documentação completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). Este plugin muda por versão. Veja o [CHANGELOG.md](CHANGELOG.md).
+
+## Testes
+
+```
+python tests/validate.py
+```
+
+Confere todo `SKILL.md` (frontmatter, nome, tamanho da descrição), todo caminho de script citado por uma skill e roda os exemplos sem rede.
+
+## Como contribuir
+
+Abra uma issue com a entrada que gerou um achado errado ou ausente. Falso positivo com arquivo reproduzível é o relato mais útil.
+
+## Como citar
+
+Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (versão 1.0.0). https://github.com/LucasFerrazSEO/seo-geo-skills
+
+Metadados de citação em [CITATION.cff](CITATION.cff).
+
+## Licença
+
+Código: [MIT](LICENSE). Arquivos de dados (`*.json` em `data/`, `ai_bots.json`, o protocolo de medição e os modelos de JSON-LD): [CC BY 4.0](LICENSE-DATA).
