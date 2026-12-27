@@ -1,10 +1,60 @@
+[English](README.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
+
 # Skills de SEO y GEO para Claude Code
 
-[English](README.md) | [Português](README.pt-BR.md) | **Español**
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-yellow.svg)](LICENSE) [![Data: CC BY 4.0](https://img.shields.io/badge/Data-CC%20BY%204.0-lightgrey.svg)](LICENSE-DATA) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) [![validate](https://github.com/LucasFerrazSEO/seo-geo-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/LucasFerrazSEO/seo-geo-skills/actions/workflows/validate.yml)
 
-Dieciséis skills de SEO y de Generative Engine Optimization (GEO) para Claude Code y para otros agentes que leen `SKILL.md`. El agente trabaja con evidencia. Once skills ejecutan scripts que miden, y el hallazgo sale de código que puedes leer, ejecutar y poner en CI. Cinco responden a partir de datos verificados, guías y listas de control, con la fuente de cada regla.
+Las **skills de SEO y GEO** son instrucciones y herramientas que enseñan a un agente de IA a hacer bien una tarea de optimización para buscadores. Este plugin de Claude Code tiene dieciséis, para SEO y Generative Engine Optimization (GEO), y también funcionan en otros agentes que leen `SKILL.md`.
 
-Por [Lucas Ferraz](https://lucasferraz.com), especialista en SEO y GEO en Brasil desde 2007. Código bajo MIT, datos bajo CC BY 4.0. Para citar, consulta [Cómo citar](#cómo-citar).
+Un agente de IA que audita un sitio puede dar una opinión con aspecto de medición. Aquí el hallazgo viene de la evidencia. Once skills ejecutan scripts que puedes leer, ejecutar y poner en CI, y cinco responden a partir de datos verificados, guías y listas de control, con la fuente de cada regla.
+
+Creado y mantenido por Lucas Ferraz, especialista en SEO y Generative Engine Optimization en Brasil, con código bajo licencia MIT y datos bajo CC BY 4.0. Para citarlo, usa **Cite this repository** en GitHub (`CITATION.cff`).
+
+```mermaid
+flowchart LR
+  A["Planificar"]:::core --> B["Escribir y revisar"]:::core --> C["Corregir el sitio"]:::core --> D["Medir"]:::core
+  A --- A1["topical-map<br/>local-seo<br/>international-seo<br/>backlink-types"]:::item
+  B --- B1["geo-lint<br/>quality-rater<br/>snippet-check<br/>pt-br-prose-lint<br/>brazil-compliance"]:::item
+  C --- C1["ai-readiness<br/>schema-graph<br/>site-structure<br/>cannibalization<br/>website-checklists"]:::item
+  D --- D1["ai-visibility-measure<br/>ai-traffic"]:::item
+  classDef core fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff
+  classDef item fill:#dbe7f5,stroke:#1f3a5f,color:#10233b
+```
+
+Las skills son independientes. Usa una sola o sigue el orden de un proyecto.
+
+## Contenido
+
+- [Resumen](#resumen)
+- [Instalación](#instalación)
+- [Skills](#skills)
+- [Primeras preguntas para probar](#primeras-preguntas-para-probar)
+- [Cómo funciona](#cómo-funciona)
+- [Idioma](#idioma)
+- [De dónde vienen los scripts y los datos](#de-dónde-vienen-los-scripts-y-los-datos)
+- [Preguntas](#preguntas)
+- [Limitaciones](#limitaciones)
+- [Repositorios relacionados](#repositorios-relacionados)
+- [Pruebas](#pruebas)
+- [Cómo contribuir](#cómo-contribuir)
+- [Cómo citar](#cómo-citar)
+- [Autor](#autor)
+- [Licencia](#licencia)
+
+## Resumen
+
+| | |
+|---|---|
+| Qué es | Plugin de Claude Code con 16 skills de SEO y GEO, sus scripts y sus datos |
+| Para quién es | Profesionales de SEO y GEO, desarrolladores, equipos de contenido y agencias que trabajan con un agente de IA |
+| Problema que resuelve | Auditorías escritas por IA con hallazgos inventados, números sin fuente y resultados que nadie puede repetir |
+| Qué incluye | Comprobaciones de línea de comandos, 374 prompts para medir la visibilidad en IA, 326 directorios de empresas, 47 plantillas de JSON-LD, 20 listas de control y las reglas brasileñas de publicidad de las profesiones reguladas |
+| Requisitos | Claude Code u otro agente que lea `SKILL.md`. Python 3.9 o posterior para los scripts |
+| Costo | Gratis y sin registro. Ninguna API de pago es obligatoria |
+| Idiomas | Skills y salida de los scripts en inglés. Datos en hasta tres idiomas, consulta [Idioma](#idioma) |
+| Limitaciones | No ejecuta JavaScript, no escribe contenido y no predice posiciones |
+| Licencia | Código MIT, datos CC BY 4.0 |
+| Autor | Lucas Ferraz |
 
 ## Instalación
 
@@ -44,6 +94,15 @@ pip install -r requirements.txt
 | [`pt-br-prose-lint`](skills/pt-br-prose-lint/SKILL.md) | "Este texto está com cara de genérico?" | seis patrones estructurales en portugués de Brasil, densidad de palabra clave y n-gramas más frecuentes |
 | [`brazil-compliance`](skills/brazil-compliance/SKILL.md) | "¿Puede un médico en Brasil publicar fotos de antes y después?" | reglas de publicidad de 11 consejos profesionales y 14 sectores regulados, 39 obligaciones legales de un sitio de empresa, cada una con la norma oficial |
 
+## Primeras preguntas para probar
+
+Después de instalar, pide en lenguaje común e indica qué página, archivo o sitio revisar:
+
+- **Antes de publicar:** "Revisa si la búsqueda con IA puede citar borrador.html";
+- **Bots de IA:** "¿GPTBot y ClaudeBot pueden leer example.com?";
+- **Search Console:** "Encuentra las consultas divididas entre dos URL en esta exportación";
+- **Calidad:** "Evalúa example.com/servicios como un quality rater".
+
 ## Cómo funciona
 
 Cada skill es una carpeta con un `SKILL.md` y los scripts que llama o los datos que lee.
@@ -54,12 +113,13 @@ Cada skill es una carpeta con un `SKILL.md` y los scripts que llama o los datos 
 
 El agente recibe la instrucción de no añadir hallazgos propios en nombre de un script, de no inventar números y de no prometer resultados. Todo umbral es un valor por defecto que cambias por parámetro, y ninguno se presenta como número usado por un buscador.
 
-## Qué no hace
+También puedes ejecutar cualquier script directamente:
 
-- No promete posiciones en Google ni citas de sistemas de IA. Las comprobaciones eliminan obstáculos conocidos y describen lo medido.
-- No escribe tu contenido. Las skills revisan, miden y planifican.
-- No llama a una API de pago. Un parámetro opcional (`serp_overlap.py --fetch`) usa una clave de API de búsqueda, si la tienes.
-- `brazil-compliance` es una comprobación de contenido con la fuente oficial de cada regla. No es asesoría jurídica.
+```
+python skills/geo-lint/scripts/citability_lint.py pagina.html --strict
+python skills/cannibalization/scripts/gsc_cannibalization_finder.py skills/cannibalization/examples/gsc-export-example.csv
+cd skills/topical-map && python -m topicalmap validate templates/topical-map.json
+```
 
 ## Idioma
 
@@ -69,17 +129,71 @@ Los archivos `SKILL.md` están en inglés. Los mensajes de los scripts, el `--he
 
 Los scripts y los datos provienen de 39 repositorios abiertos del mismo autor, cada uno con documentación completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). En este plugin, la salida de los scripts está en inglés; las comprobaciones y los umbrales son los mismos de los repositorios de origen. La excepción es `quality-rater`, publicada primero aquí. Este plugin cambia por versión. Consulta el [CHANGELOG.md](CHANGELOG.md).
 
+## Preguntas
+
+### ¿Qué es una skill de Claude Code?
+
+Una skill de Claude Code es una carpeta con un archivo `SKILL.md` que indica al agente cuándo actuar y qué pasos seguir. Puede incluir scripts y datos. El agente lee la descripción de cada skill y carga la que corresponde a tu pedido.
+
+### ¿Cómo saber si ChatGPT y Claude pueden leer mi sitio web?
+
+La skill `ai-readiness` compara el robots.txt con una lista de bots de IA con fuente, valida el llms.txt y muestra la página como texto. Da una nota técnica de 0 a 100. Para saber si los bots visitaron de verdad el sitio, usa `ai-traffic` con el log del servidor.
+
+### ¿Cómo encontrar canibalización de palabras clave con Claude Code?
+
+La skill `cannibalization` lee una exportación de Google Search Console con consulta y página y lista las búsquedas divididas entre URL. Cuando la duda es hacer una página o dos, compara los diez primeros resultados de ambas búsquedas.
+
+### ¿El plugin envía mis datos a algún lugar?
+
+El plugin no tiene servidor ni telemetría. Los scripts que trabajan con URL hacen solicitudes al sitio que indicas, y la auditoría de `sameAs` también lee los perfiles enlazados y Wikidata. Lo que lee el agente lo procesa el proveedor de tu agente, según sus términos.
+
+### ¿Las skills sirven para sitios que no están en portugués?
+
+Sí. Las skills técnicas, de medición y de planificación no dependen del idioma del sitio. Dos partes son propias del portugués de Brasil, `pt-br-prose-lint` y las listas de muletillas de `geo-lint`, y `brazil-compliance` cubre solo reglas brasileñas.
+
+### ¿Estas skills garantizan citas en ChatGPT o en AI Overviews de Google?
+
+No. Ninguna herramienta garantiza una cita ni una posición. Las comprobaciones eliminan obstáculos conocidos, como un bot bloqueado o una directiva `nosnippet`, y `ai-visibility-measure` registra lo que respondieron los asistentes a lo largo del tiempo.
+
+## Limitaciones
+
+- No promete posiciones en Google ni citas de sistemas de IA. Las comprobaciones eliminan obstáculos conocidos y describen lo medido.
+- No escribe tu contenido. Las skills revisan, miden y planifican.
+- No llama a una API de pago. Un parámetro opcional (`serp_overlap.py --fetch`) usa una clave de API de búsqueda, si la tienes.
+- `brazil-compliance` es una comprobación de contenido con la fuente oficial de cada regla. No es asesoría jurídica.
+- Los scripts leen el HTML que envía el servidor y no ejecutan JavaScript.
+- Los anchos en píxeles son estimaciones, y Google puede reescribir cualquier título o descripción.
+
+## Repositorios relacionados
+
+- [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): método, formato de archivo y ejemplos de la skill `topical-map`;
+- [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): cómo medir citas de sistemas de IA;
+- [ai-readiness-check](https://github.com/LucasFerrazSEO/ai-readiness-check): la nota técnica como herramienta independiente;
+- [ai-bots-list](https://github.com/LucasFerrazSEO/ai-bots-list): lista versionada de bots de IA con fuentes;
+- [gsc-cannibalization-finder](https://github.com/LucasFerrazSEO/gsc-cannibalization-finder): la comprobación de Search Console como herramienta independiente;
+- [website-seo-geo-checklists](https://github.com/LucasFerrazSEO/website-seo-geo-checklists): las listas de control de la skill `website-checklists`.
+
 ## Pruebas
 
 ```
 python tests/validate.py
 ```
 
+Revisa cada `SKILL.md` (frontmatter, nombre, longitud de la descripción), cada ruta de script que menciona una skill y ejecuta los ejemplos sin red.
+
+## Cómo contribuir
+
+Abre un issue con la entrada que produjo un hallazgo erróneo o ausente. Un falso positivo con un archivo reproducible es el informe más útil. Los issues en español son bienvenidos.
+
 ## Cómo citar
 
 Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (versión 1.0.0). https://github.com/LucasFerrazSEO/seo-geo-skills
 
 Metadatos de cita en [CITATION.cff](CITATION.cff).
+
+## Autor
+
+[Lucas Ferraz](https://lucasferraz.com) es especialista en SEO, creación de sitios web y Generative Engine Optimization y fundador de [Lucas Ferraz SEO](https://lucasferrazseo.com). ORCID: [0009-0004-1265-7226](https://orcid.org/0009-0004-1265-7226).
 
 ## Licencia
 
