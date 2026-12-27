@@ -167,6 +167,7 @@ No. No tool can guarantee a citation or a position. The checks remove known obst
 
 - [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): method, file format and examples behind the `topical-map` skill;
 - [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): how to measure citations by AI systems;
+- [ai-recommendation-benchmark-brazil](https://github.com/LucasFerrazSEO/ai-recommendation-benchmark-brazil): open data on who AI assistants recommend in Brazil, by market and date;
 - [ai-readiness-check](https://github.com/LucasFerrazSEO/ai-readiness-check): the technical score as a standalone tool;
 - [ai-bots-list](https://github.com/LucasFerrazSEO/ai-bots-list): versioned list of AI crawlers with sources;
 - [gsc-cannibalization-finder](https://github.com/LucasFerrazSEO/gsc-cannibalization-finder): the Search Console check as a standalone tool;

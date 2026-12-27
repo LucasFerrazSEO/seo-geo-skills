@@ -167,6 +167,7 @@ Não. Nenhuma ferramenta garante citação ou posição. As checagens removem ob
 
 - [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): método, formato de arquivo e exemplos da skill `topical-map`;
 - [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): como medir citações por sistemas de IA;
+- [ai-recommendation-benchmark-brazil](https://github.com/LucasFerrazSEO/ai-recommendation-benchmark-brazil): dados abertos sobre quem as IAs recomendam no Brasil, por segmento e data;
 - [ai-readiness-check](https://github.com/LucasFerrazSEO/ai-readiness-check): a nota técnica como ferramenta avulsa;
 - [ai-bots-list](https://github.com/LucasFerrazSEO/ai-bots-list): lista versionada de robôs de IA com fontes;
 - [gsc-cannibalization-finder](https://github.com/LucasFerrazSEO/gsc-cannibalization-finder): a checagem do Search Console como ferramenta avulsa;

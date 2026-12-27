@@ -167,6 +167,7 @@ No. Ninguna herramienta garantiza una cita ni una posición. Las comprobaciones 
 
 - [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): método, formato de archivo y ejemplos de la skill `topical-map`;
 - [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): cómo medir citas de sistemas de IA;
+- [ai-recommendation-benchmark-brazil](https://github.com/LucasFerrazSEO/ai-recommendation-benchmark-brazil): datos abiertos sobre a quién recomiendan las IA en Brasil, por segmento y fecha;
 - [ai-readiness-check](https://github.com/LucasFerrazSEO/ai-readiness-check): la nota técnica como herramienta independiente;
 - [ai-bots-list](https://github.com/LucasFerrazSEO/ai-bots-list): lista versionada de bots de IA con fuentes;
 - [gsc-cannibalization-finder](https://github.com/LucasFerrazSEO/gsc-cannibalization-finder): la comprobación de Search Console como herramienta independiente;
