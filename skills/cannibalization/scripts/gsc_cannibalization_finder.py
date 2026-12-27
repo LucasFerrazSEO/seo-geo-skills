@@ -1,56 +1,56 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-gsc-cannibalization-finder: aponta consultas do Google Search Console em que
-duas ou mais URLs do mesmo site dividem impressões, para revisão humana.
+gsc-cannibalization-finder: points out Google Search Console queries where two
+or more URLs of the same site split impressions, for human review.
 
-O QUE FAZ
-    Lê um CSV com as dimensões consulta + página (export da API do Search
-    Console, do Looker Studio, do BigQuery ou planilha montada a partir da
-    interface) e, para cada consulta com 2 ou mais URLs acima de
-    --min-impressions (padrão 10) cada, calcula:
+WHAT IT DOES
+    Reads a CSV with the dimensions query + page (export from the Search
+    Console API, Looker Studio, BigQuery or a sheet built from the interface)
+    and, for each query with 2 or more URLs above --min-impressions (default
+    10) each, computes:
 
-    - número de URLs que aparecem para a consulta;
-    - divisão de impressões e de cliques entre elas (%);
-    - posição média de cada URL (média ponderada por impressões quando a
-      mesma consulta + URL aparece em várias linhas, por data ou dispositivo);
-    - severidade:
-        ALTA  quando a segunda URL tem >= --share (padrão 20%) das impressões
-              da consulta E a diferença de posição entre as duas primeiras
-              é menor que 10;
-        MÉDIA quando só uma das duas condições acima vale;
-        BAIXA quando nenhuma vale.
+    - number of URLs that appear for the query;
+    - split of impressions and clicks between them (%);
+    - average position of each URL (weighted by impressions when the same
+      query + URL appears in several rows, by date or device);
+    - severity:
+        HIGH   when the second URL has >= --share (default 20%) of the
+               impressions of the query AND the position gap between the
+               first two is under 10;
+        MEDIUM when only one of the two conditions above holds;
+        LOW    when none holds.
 
-    Também agrupa por par de URLs: quais pares de páginas dividem mais
-    consultas, com a soma de impressões envolvidas.
+    It also groups by pair of URLs: which pairs of pages split most queries,
+    with the sum of the impressions involved.
 
-MÉTODO
-    Colunas reconhecidas em inglês e em português ("Consultas principais",
-    "Página", "Cliques", "Impressões", "CTR", "Posição"), separador , ou ;
-    detectado sozinho, decimal com vírgula ou ponto. No export em massa do
-    BigQuery (colunas url e sum_top_position), a posição é calculada como
-    sum_top_position / impressões + 1. O CTR do arquivo é ignorado e
-    recalculado a partir de cliques e impressões. Limiares são padrões
-    ajustáveis, não números oficiais do Google.
+METHOD
+    Columns recognized in English and in Portuguese ("Top queries", "Page",
+    "Clicks", "Impressions", "CTR", "Position"), separator , or ; detected,
+    decimal comma or point. In the BigQuery bulk export (columns url and
+    sum_top_position), the position is computed as sum_top_position /
+    impressions + 1. The CTR of the file is ignored and recomputed from
+    clicks and impressions. Thresholds are adjustable defaults, not official
+    Google numbers.
 
-USO
+USAGE
     python gsc_cannibalization_finder.py export.csv
     python gsc_cannibalization_finder.py export.csv --min-impressions 50 --share 30
-    python gsc_cannibalization_finder.py export.csv --brand "minha marca,marca"
-    python gsc_cannibalization_finder.py export.csv --csv saida.csv --json saida.json
-    python gsc_cannibalization_finder.py export.csv --strict   # código de saída 1 se houver ALTA
+    python gsc_cannibalization_finder.py export.csv --brand "my brand,brand"
+    python gsc_cannibalization_finder.py export.csv --csv out.csv --json out.json
+    python gsc_cannibalization_finder.py export.csv --strict   # exit code 1 if there is any HIGH
 
-LIMITAÇÕES
-    Dividir uma consulta nem sempre é problema: duas URLs do mesmo domínio na
-    mesma SERP podem ser um bom resultado. A ferramenta aponta candidatos para
-    revisão humana, não decide o que fazer. O Search Console omite consultas
-    anonimizadas e arredonda dados; o resultado herda essas lacunas. O export
-    padrão da interface do Search Console separa consultas e páginas em abas
-    diferentes, sem o cruzamento consulta + página, e por isso não serve
-    sozinho.
+LIMITATIONS
+    Splitting a query is not always a problem: two URLs of the same domain in
+    the same SERP can be a good result. The tool points out candidates for
+    human review, it does not decide what to do. Search Console omits
+    anonymized queries and rounds data; the result inherits those gaps. The
+    standard export of the Search Console interface puts queries and pages in
+    separate tabs, without crossing query + page, so it is not enough by
+    itself.
 
-Autor: Lucas Ferraz (lucasferraz.com), dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ from itertools import combinations
 
 
 def _chave(nome: str) -> str:
-    """Normaliza nome de coluna: minúsculas, sem acento, sem pontuação."""
+    """Normalizes a column name: lowercase, no accents, no punctuation."""
     nome = unicodedata.normalize("NFKD", nome.strip().lstrip("﻿"))
     nome = "".join(c for c in nome if not unicodedata.combining(c)).lower()
     return re.sub(r"[^a-z0-9]+", " ", nome).strip()
@@ -96,7 +96,7 @@ def mapeia_colunas(cabecalho: list[str]) -> dict[str, int]:
 
 
 def para_numero(valor: str, decimal: str = "auto") -> float:
-    """Converte '1.234', '1,234', '11,3', '5,6%' ou '3.0' em float."""
+    """Converts '1.234', '1,234', '11,3', '5,6%' or '3.0' to float."""
     s = (valor or "").strip().replace("%", "").replace(" ", "").replace(" ", "")
     if not s or s in {"-", "--"}:
         return 0.0
@@ -143,11 +143,11 @@ def agrega(cabecalho, linhas, decimal, marcas):
         faltam.append("position")
     if faltam:
         raise ValueError(
-            "coluna(s) obrigatória(s) não encontrada(s): " + ", ".join(faltam)
-            + ". Cabeçalho lido: " + " | ".join(cabecalho)
-            + ". O arquivo precisa das dimensões consulta + página juntas "
-              "(API, Looker Studio ou BigQuery).")
-    # (consulta, página) -> [cliques, impressões, soma posição*impressões]
+            "required column(s) not found: " + ", ".join(faltam)
+            + ". Header read: " + " | ".join(cabecalho)
+            + ". The file needs the dimensions query + page together "
+              "(API, Looker Studio or BigQuery).")
+    # (query, page) -> [clicks, impressions, sum of position*impressions]
     dados: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
     marcas_excluidas = 0
     for row in linhas:
@@ -196,7 +196,7 @@ def analisa(dados, min_impr, share_min):
         gap = abs(validas[0]["position"] - validas[1]["position"])
         cond_share = segunda >= share_min
         cond_pos = gap < 10
-        sev = "ALTA" if (cond_share and cond_pos) else ("MÉDIA" if (cond_share or cond_pos) else "BAIXA")
+        sev = "HIGH" if (cond_share and cond_pos) else ("MEDIUM" if (cond_share or cond_pos) else "LOW")
         achados.append({"query": q, "severity": sev, "urls_count": len(validas),
                         "impressions": tot_i, "clicks": tot_c,
                         "second_url_share_pct": segunda,
@@ -205,23 +205,23 @@ def analisa(dados, min_impr, share_min):
             par = pares.setdefault((a, b), {"page_a": a, "page_b": b, "queries": 0,
                                             "high": 0, "impressions": 0.0, "examples": []})
             par["queries"] += 1
-            par["high"] += sev == "ALTA"
+            par["high"] += sev == "HIGH"
             par["impressions"] += sum(u["impressions"] for u in validas if u["page"] in (a, b))
             if len(par["examples"]) < 3:
                 par["examples"].append(q)
-    ordem = {"ALTA": 0, "MÉDIA": 1, "BAIXA": 2}
+    ordem = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
     achados.sort(key=lambda a: (ordem[a["severity"]], -a["impressions"]))
     lista_pares = sorted(pares.values(), key=lambda p: (-p["queries"], -p["high"], -p["impressions"]))
     return achados, lista_pares
 
 
 def _fmt(n: float) -> str:
-    return f"{int(round(n)):,}".replace(",", ".")
+    return f"{int(round(n)):,}"
 
 
 def _dec(n: float, largura: int = 0) -> str:
-    """Número com uma casa decimal e vírgula, no padrão pt-BR."""
-    return f"{n:{largura}.1f}".replace(".", ",")
+    """Number with one decimal place."""
+    return f"{n:{largura}.1f}"
 
 
 def escreve_csv(destino: str, achados) -> None:
@@ -242,21 +242,21 @@ def escreve_csv(destino: str, achados) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Aponta consultas do Search Console divididas entre 2+ URLs do mesmo site.")
-    ap.add_argument("arquivo", help="CSV com consulta + página (ou '-' para entrada padrão)")
+        description="Point out Search Console queries split between 2+ URLs of the same site.")
+    ap.add_argument("arquivo", metavar="file", help="CSV with query + page (or '-' for standard input)")
     ap.add_argument("--min-impressions", type=float, default=10,
-                    help="impressões mínimas de cada URL para contar na consulta (padrão 10)")
+                    help="minimum impressions of each URL to count in the query (default 10)")
     ap.add_argument("--share", type=float, default=20,
-                    help="%% mínimo de impressões da segunda URL para severidade ALTA (padrão 20)")
+                    help="minimum %% of impressions of the second URL for severity HIGH (default 20)")
     ap.add_argument("--brand", default="",
-                    help="termos de marca separados por vírgula; consultas que os contêm são excluídas")
-    ap.add_argument("--top", type=int, default=20, help="quantas consultas e pares mostrar (padrão 20)")
+                    help="brand terms separated by comma; queries that contain them are excluded")
+    ap.add_argument("--top", type=int, default=20, help="how many queries and pairs to show (default 20)")
     ap.add_argument("--decimal", choices=["auto", "comma", "dot"], default="auto",
-                    help="separador decimal dos números (padrão: detecção automática)")
-    ap.add_argument("--csv", metavar="ARQUIVO", help="grava uma linha por consulta + URL ('-' para a tela)")
-    ap.add_argument("--json", metavar="ARQUIVO", help="grava consultas e pares em JSON ('-' para a tela)")
+                    help="decimal separator of the numbers (default: automatic detection)")
+    ap.add_argument("--csv", metavar="FILE", help="write one row per query + URL ('-' for the screen)")
+    ap.add_argument("--json", metavar="FILE", help="write queries and pairs to JSON ('-' for the screen)")
     ap.add_argument("--strict", action="store_true",
-                    help="código de saída 1 se houver qualquer consulta ALTA (padrão: só relata)")
+                    help="exit code 1 if there is any HIGH query (default: report only)")
     args = ap.parse_args()
     for fluxo in (sys.stdout, sys.stderr):
         try:
@@ -267,21 +267,21 @@ def main() -> None:
     try:
         cabecalho, linhas = le_csv(args.arquivo)
     except OSError as exc:
-        print(f"Não consegui ler {args.arquivo}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.arquivo}: {exc}", file=sys.stderr)
         sys.exit(2)
     if not cabecalho:
-        print("Arquivo vazio.", file=sys.stderr)
+        print("Empty file.", file=sys.stderr)
         sys.exit(2)
 
     marcas = [m.strip().lower() for m in args.brand.split(",") if m.strip()]
     try:
         dados, excluidas = agrega(cabecalho, linhas, args.decimal, marcas)
     except ValueError as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(2)
 
     achados, pares = analisa(dados, args.min_impressions, args.share)
-    cont = {s: sum(a["severity"] == s for a in achados) for s in ("ALTA", "MÉDIA", "BAIXA")}
+    cont = {s: sum(a["severity"] == s for a in achados) for s in ("HIGH", "MEDIUM", "LOW")}
     consultas = len({q for q, _ in dados})
 
     if args.csv:
@@ -294,38 +294,38 @@ def main() -> None:
             with open(args.json, "w", encoding="utf-8") as fh:
                 fh.write(saida)
     if "-" in (args.csv, args.json):
-        sys.exit(1 if (args.strict and cont["ALTA"]) else 0)
+        sys.exit(1 if (args.strict and cont["HIGH"]) else 0)
 
     print(f"\n=== gsc-cannibalization-finder: {args.arquivo} ===")
-    print(f"{len(linhas)} linha(s) lida(s), {consultas} consulta(s) distinta(s)"
-          + (f", {excluidas} linha(s) de marca excluída(s)" if marcas else ""))
-    print(f"Critério: 2+ URLs com >= {args.min_impressions:g} impressões cada | "
-          f"ALTA = 2ª URL >= {args.share:g}% das impressões e diferença de posição < 10")
-    print(f"{len(achados)} consulta(s) dividida(s) | ALTA {cont['ALTA']} | "
-          f"MÉDIA {cont['MÉDIA']} | BAIXA {cont['BAIXA']} | {len(pares)} par(es) de URLs\n")
+    print(f"{len(linhas)} row(s) read, {consultas} distinct query(ies)"
+          + (f", {excluidas} brand row(s) excluded" if marcas else ""))
+    print(f"Criterion: 2+ URLs with >= {args.min_impressions:g} impressions each | "
+          f"HIGH = 2nd URL >= {args.share:g}% of impressions and position gap < 10")
+    print(f"{len(achados)} split query(ies) | HIGH {cont['HIGH']} | "
+          f"MEDIUM {cont['MEDIUM']} | LOW {cont['LOW']} | {len(pares)} pair(s) of URLs\n")
 
     if not achados:
-        print("  Nenhuma consulta dividida entre URLs com esses limiares.")
+        print("  No query split between URLs with these thresholds.")
     for a in achados[:args.top]:
-        print(f"  {a['severity']:<5}  \"{a['query']}\"  {a['urls_count']} URLs, "
-              f"{_fmt(a['impressions'])} impr., 2ª URL com {_dec(a['second_url_share_pct'])}%, "
-              f"dif. posição {_dec(a['position_gap'])}")
+        print(f"  {a['severity']:<6}  \"{a['query']}\"  {a['urls_count']} URLs, "
+              f"{_fmt(a['impressions'])} impr., 2nd URL with {_dec(a['second_url_share_pct'])}%, "
+              f"position gap {_dec(a['position_gap'])}")
         for u in a["urls"]:
-            print(f"           {_dec(u['impressions_pct'], 5)}% impr. {_dec(u['clicks_pct'], 5)}% cliques  "
+            print(f"           {_dec(u['impressions_pct'], 5)}% impr. {_dec(u['clicks_pct'], 5)}% clicks  "
                   f"pos. {_dec(u['position'], 5)}  {u['page']}")
     if len(achados) > args.top:
-        print(f"  ... mais {len(achados) - args.top} consulta(s) (use --top ou --csv)")
+        print(f"  ... {len(achados) - args.top} more query(ies) (use --top or --csv)")
 
     if pares:
-        print("\n-- PARES DE URLs QUE MAIS DIVIDEM CONSULTAS --")
+        print("\n-- URL PAIRS THAT SPLIT MOST QUERIES --")
         for p in pares[:args.top]:
-            print(f"  {p['queries']} consulta(s), {p['high']} ALTA, {_fmt(p['impressions'])} impr.")
+            print(f"  {p['queries']} query(ies), {p['high']} HIGH, {_fmt(p['impressions'])} impr.")
             print(f"      {p['page_a']}\n      {p['page_b']}")
-            print("      ex.: " + "; ".join(p["examples"]))
+            print("      e.g. " + "; ".join(p["examples"]))
 
-    print("\n(Consulta dividida nem sempre é problema: duas URLs do mesmo site na SERP "
-          "podem ser bom sinal. Revisão humana decide.)")
-    sys.exit(1 if (args.strict and cont["ALTA"]) else 0)
+    print("\n(A split query is not always a problem: two URLs of the same site in the SERP "
+          "can be a good sign. Human review decides.)")
+    sys.exit(1 if (args.strict and cont["HIGH"]) else 0)
 
 
 if __name__ == "__main__":

@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""qr.py — diagnóstico de página ou site pelas Search Quality Rater Guidelines do Google.
+"""qr.py: rate a page or a site against Google's Search Quality Rater Guidelines.
 
-Tudo o que é medição e regra roda aqui; o modelo só responde o rubric fechado.
-O stdout é sempre curto: conteúdo de página fica em arquivo.
+Every measurement and rule runs here; the model only answers the closed rubric.
+The stdout is always short: page content stays in files.
 
-  qr.py coletar --url U [--url U2 ...] | --lista arq.txt | --sitemap U | --site dominio | --html arq --url U
-                [--out DIR] [--locale pt-BR] [--query "termo"] [--max N] [--pausa 1.0] [--teto 12000] [--refazer]
-  qr.py triagem   [--out DIR]            tabela só de código + amostra sugerida para julgamento (modo site)
-  qr.py rubric                           o rubric compacto (ler uma vez por sessão)
-  qr.py ficha ID [ID ...] [--out DIR]    o que o modelo lê de cada página
-  qr.py responder ID "k=v k=v ..." | --de arq.txt   grava e valida as respostas do modelo
-  qr.py reputacao --nivel N --fontes "..."          registra a reputação do site (uma vez por domínio)
-  qr.py notar [ID ... | --todas] [--out DIR]        aplica as regras e grava nota + relatório
-  qr.py relatorio [--out DIR]                       consolidado do site (md + csv)
+  qr.py collect --url U [--url U2 ...] | --list file.txt | --sitemap U | --site domain | --html file --url U
+                [--out DIR] [--locale pt-BR] [--query "term"] [--max N] [--delay 1.0] [--cap 12000] [--redo]
+  qr.py triage     [--out DIR]           code-only table + suggested sample to judge (site mode)
+  qr.py rubric                           the compact rubric (read once per session)
+  qr.py sheet ID [ID ...] [--out DIR]    what the model reads of each page
+  qr.py answer ID "k=v k=v ..." | --from file.txt   validates and saves the model's answers
+  qr.py reputation --level N --sources "..."        records the site reputation (once per domain)
+  qr.py rate [ID ... | --all] [--out DIR]           applies the rules, saves rating + report
+  qr.py report [--out DIR]                          site summary (md + html)
+
+The default locale is pt-BR: pass --locale en-US (or another) for pages in other languages.
+The former Portuguese command and flag names still work as aliases.
 """
 import argparse
 import csv
@@ -37,7 +40,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 PADRAO_OUT = "_qr"
 
 
-# ------------------------------------------------------------------ utilidades
+# ------------------------------------------------------------------ utilities
 def _ler(p, padrao=None):
     try:
         with open(p, encoding="utf-8") as f:
@@ -62,7 +65,7 @@ def _pasta(out, i):
 
 
 def _indice(out):
-    return _ler(os.path.join(out, "indice.json"), {"paginas": [], "locale": "pt-BR"})
+    return _ler(os.path.join(out, "index.json"), {"pages": [], "locale": "pt-BR"})
 
 
 def _baixar(url):
@@ -114,7 +117,7 @@ def _urls_do_site(dominio):
     return []
 
 
-# --------------------------------------------------------------------- coletar
+# --------------------------------------------------------------------- collect
 def cmd_coletar(a):
     out = a.out
     idx = _indice(out)
@@ -133,12 +136,12 @@ def cmd_coletar(a):
     if a.max:
         urls = urls[:a.max]
     if not urls:
-        sys.exit("nenhuma URL")
-    por_url = {p["url"]: p for p in idx["paginas"]}
+        sys.exit("no URL given")
+    por_url = {p["url"]: p for p in idx["pages"]}
     novos = 0
     for n, u in enumerate(urls):
         reg = por_url.get(u)
-        if reg and not a.refazer and os.path.exists(os.path.join(_pasta(out, reg["id"]), "fatos.json")):
+        if reg and not a.refazer and os.path.exists(os.path.join(_pasta(out, reg["id"]), "facts.json")):
             continue
         if a.html:
             with open(a.html, encoding="utf-8", errors="replace") as f:
@@ -149,47 +152,47 @@ def cmd_coletar(a):
             try:
                 st, final, cab, html = _baixar(u)
             except Exception as e:  # noqa: BLE001
-                print("ERRO %s %s" % (u, str(e)[:80]))
+                print("ERROR %s %s" % (u, str(e)[:80]))
                 continue
         novos += 1
         if not reg:
-            reg = {"id": len(idx["paginas"]) + 1, "url": u}
-            idx["paginas"].append(reg)
+            reg = {"id": len(idx["pages"]) + 1, "url": u}
+            idx["pages"].append(reg)
             por_url[u] = reg
         pasta = _pasta(out, reg["id"])
         fatos, bl, mc, afirm = S.extrair(html, final, st, cab, a.locale, a.teto, a.afirmacoes)
-        fatos["url_pedida"] = u
-        fatos["coletado"] = date.today().isoformat()
+        fatos["requested_url"] = u
+        fatos["collected"] = date.today().isoformat()
         h = hashlib.sha1(S.mc_texto(bl).encode("utf-8")).hexdigest()[:12]
         mudou = reg.get("hash") != h
-        reg.update(hash=h, status=st, pal=fatos["palavras_mc"])
-        if a.query:  # query por página: coletas com queries diferentes na mesma pasta (v0.1.1)
+        reg.update(hash=h, status=st, words=fatos["mc_words"])
+        if a.query:  # query per page: allows different queries in the same folder
             reg["query"] = a.query
-        _gravar(os.path.join(pasta, "fatos.json"), fatos)
+        _gravar(os.path.join(pasta, "facts.json"), fatos)
         _gravar(os.path.join(pasta, "mc.txt"), S.mc_texto(bl))
-        _gravar(os.path.join(pasta, "ficha.txt"), R.ficha(reg["id"], fatos, mc, afirm, a.query or idx.get("query")))
-        _gravar(os.path.join(pasta, "afirm.json"), afirm)
+        _gravar(os.path.join(pasta, "sheet.txt"), R.ficha(reg["id"], fatos, mc, afirm, a.query or idx.get("query")))
+        _gravar(os.path.join(pasta, "claims.json"), afirm)
         _gravar(os.path.join(pasta, "sk.json"), G.esboco(S.mc_texto(bl)))
-        with gzip.open(os.path.join(pasta, "pagina.html.gz"), "wt", encoding="utf-8") as f:
+        with gzip.open(os.path.join(pasta, "page.html.gz"), "wt", encoding="utf-8") as f:
             f.write(html)
-        if mudou:  # conteúdo novo invalida o julgamento antigo
-            for velho in ("resp.json", "nota.json"):
+        if mudou:  # new content invalidates the old judgement
+            for velho in ("answer.json", "rating.json"):
                 try:
                     os.remove(os.path.join(pasta, velho))
                 except OSError:
                     pass
-        print("%d | %s | %s | %d pal | pré %s%s" % (reg["id"], st, u[:90], fatos["palavras_mc"],
-                                                     G.pre_nota(fatos)["rotulo"], "" if mudou else " | sem mudança"))
-    _gravar(os.path.join(out, "indice.json"), idx)
-    print("coletadas %d de %d | pasta %s" % (novos, len(urls), out))
+        print("%d | %s | %s | %d words | code check: %s%s" % (reg["id"], st, u[:90], fatos["mc_words"],
+                                                     G.pre_nota(fatos)["label"], "" if mudou else " | unchanged"))
+    _gravar(os.path.join(out, "index.json"), idx)
+    print("collected %d of %d | folder %s" % (novos, len(urls), out))
 
 
-# --------------------------------------------------------------------- triagem
+# --------------------------------------------------------------------- triage
 def cmd_triagem(a):
     idx = _indice(a.out)
     linhas, fat = [], {}
-    for p in idx["paginas"]:
-        f = _ler(os.path.join(_pasta(a.out, p["id"]), "fatos.json"))
+    for p in idx["pages"]:
+        f = _ler(os.path.join(_pasta(a.out, p["id"]), "facts.json"))
         if f:
             fat[p["id"]] = f
     dup = G.quase_iguais({i: _ler(os.path.join(_pasta(a.out, i), "sk.json"), []) for i in fat})
@@ -197,34 +200,34 @@ def cmd_triagem(a):
     for i, f in fat.items():
         pre = G.pre_nota(f, dup.get(i))
         seg = [s for s in urlparse(f["url"]).path.split("/") if s]
-        g = "/" + (seg[0] if len(seg) > 1 else "") + ("/*" if len(seg) > 1 else "(raiz)")
-        grupos.setdefault(g, []).append((pre["risco"], i))
-        linhas.append({"id": i, "url": f["url"], "grupo": g, "status": f["status"], "palavras_mc": f["palavras_mc"],
-                       "risco": pre["risco"], "pre": pre["rotulo"], "alertas": "; ".join(pre["alertas"]),
-                       "parecida_com": dup.get(i, {}).get("com", ""), "semelhanca": dup.get(i, {}).get("j", "")})
+        g = "/" + (seg[0] if len(seg) > 1 else "") + ("/*" if len(seg) > 1 else "(root)")
+        grupos.setdefault(g, []).append((pre["risk"], i))
+        linhas.append({"id": i, "url": f["url"], "group": g, "status": f["status"], "mc_words": f["mc_words"],
+                       "risk": pre["risk"], "risk_label": pre["label"], "alerts": "; ".join(pre["alerts"]),
+                       "similar_to": dup.get(i, {}).get("with", ""), "similarity": dup.get(i, {}).get("j", "")})
     amostra = set()
     for g, itens in grupos.items():
         itens.sort(reverse=True)
-        amostra.add(itens[0][1])                      # a de maior risco do grupo
-        amostra.add(itens[len(itens) // 2][1])        # a mediana (página típica do molde)
-    amostra |= {l["id"] for l in linhas if l["risco"] >= a.corte}
+        amostra.add(itens[0][1])                      # highest risk in the group
+        amostra.add(itens[len(itens) // 2][1])        # the median (typical page of the template)
+    amostra |= {l["id"] for l in linhas if l["risk"] >= a.corte}
     for l in linhas:
-        l["julgar"] = "sim" if l["id"] in amostra else ""
-    linhas.sort(key=lambda l: -l["risco"])
-    cam = os.path.join(a.out, "triagem.csv")
+        l["judge"] = "yes" if l["id"] in amostra else ""
+    linhas.sort(key=lambda l: -l["risk"])
+    cam = os.path.join(a.out, "triage.csv")
     os.makedirs(a.out, exist_ok=True)
     with open(cam, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(linhas[0].keys()))
         w.writeheader()
         w.writerows(linhas)
-    print("%d páginas | %d grupos | %d com alerta | %d quase iguais | tabela %s" % (
-        len(linhas), len(grupos), sum(1 for l in linhas if l["alertas"]), sum(1 for l in linhas if l["parecida_com"]), cam))
+    print("%d page(s) | %d group(s) | %d with alerts | %d nearly identical | table %s" % (
+        len(linhas), len(grupos), sum(1 for l in linhas if l["alerts"]), sum(1 for l in linhas if l["similar_to"]), cam))
     for g, itens in sorted(grupos.items(), key=lambda x: -len(x[1])):
-        print("  %-40s %3d pág | risco máx %d" % (g[:40], len(itens), itens[0][0]))
-    print("julgar (ids): " + " ".join(str(i) for i in sorted(amostra)))
+        print("  %-40s %3d page(s) | max risk %d" % (g[:40], len(itens), itens[0][0]))
+    print("judge (ids): " + " ".join(str(i) for i in sorted(amostra)))
 
 
-# ------------------------------------------------------- rubric, ficha, resposta
+# ------------------------------------------------------- rubric, sheet, answer
 def cmd_rubric(a):
     print(R.rubric_compacto())
 
@@ -232,10 +235,10 @@ def cmd_rubric(a):
 def cmd_ficha(a):
     for i in a.ids:
         try:
-            with open(os.path.join(_pasta(a.out, i), "ficha.txt"), encoding="utf-8") as f:
+            with open(os.path.join(_pasta(a.out, i), "sheet.txt"), encoding="utf-8") as f:
                 print(f.read())
         except OSError:
-            print("== %d sem ficha (rodar coletar)" % i)
+            print("== %d has no sheet (run collect)" % i)
 
 
 def cmd_responder(a):
@@ -249,109 +252,114 @@ def cmd_responder(a):
     else:
         pares.append((a.id, " ".join(a.linha)))
     for i, linha in pares:
-        afirm = _ler(os.path.join(_pasta(a.out, i), "afirm.json"), [])
+        afirm = _ler(os.path.join(_pasta(a.out, i), "claims.json"), [])
         ix = _indice(a.out)
-        tem_q = any(p.get("query") for p in ix["paginas"] if p["id"] == i) or bool(ix.get("query"))
+        tem_q = any(p.get("query") for p in ix["pages"] if p["id"] == i) or bool(ix.get("query"))
         resp, erros = R.ler_resposta(linha, len(afirm), tem_q)
         if erros:
-            print("%d RECUSADA: %s" % (i, "; ".join(erros)))
+            print("%d REFUSED: %s" % (i, "; ".join(erros)))
             continue
-        _gravar(os.path.join(_pasta(a.out, i), "resp.json"), resp)
-        print("%d ok (%d respostas)" % (i, len(resp["r"])))
+        _gravar(os.path.join(_pasta(a.out, i), "answer.json"), resp)
+        print("%d ok (%d answers)" % (i, len(resp["r"])))
 
 
 def cmd_reputacao(a):
+    a.nivel = G.REP_ALIAS.get(a.nivel, a.nivel)
     if a.nivel not in G.REPUTACAO:
-        sys.exit("nivel: " + " | ".join(G.REPUTACAO))
-    _gravar(os.path.join(a.out, "reputacao.json"), {"nivel": a.nivel, "fontes": a.fontes, "data": date.today().isoformat()})
-    print("reputação registrada: " + a.nivel)
+        sys.exit("level: " + " | ".join(G.REPUTACAO))
+    _gravar(os.path.join(a.out, "reputation.json"), {"level": a.nivel, "sources": a.fontes, "date": date.today().isoformat()})
+    print("reputation recorded: " + a.nivel)
 
 
-# ----------------------------------------------------------------------- notar
+# ----------------------------------------------------------------------- rate
 def cmd_notar(a):
     idx = _indice(a.out)
-    rep = _ler(os.path.join(a.out, "reputacao.json"))
-    ids = a.ids or [p["id"] for p in idx["paginas"]]
-    fat = {i: _ler(os.path.join(_pasta(a.out, i), "fatos.json")) for i in ids}
-    dup = G.quase_iguais({p["id"]: _ler(os.path.join(_pasta(a.out, p["id"]), "sk.json"), []) for p in idx["paginas"]})
+    rep = _ler(os.path.join(a.out, "reputation.json"))
+    ids = a.ids or [p["id"] for p in idx["pages"]]
+    fat = {i: _ler(os.path.join(_pasta(a.out, i), "facts.json")) for i in ids}
+    dup = G.quase_iguais({p["id"]: _ler(os.path.join(_pasta(a.out, p["id"]), "sk.json"), []) for p in idx["pages"]})
     for i in ids:
         f = fat[i]
-        resp = _ler(os.path.join(_pasta(a.out, i), "resp.json"))
+        resp = _ler(os.path.join(_pasta(a.out, i), "answer.json"))
         if not f:
             continue
         if not resp:
             if a.ids:
-                print("%d sem resposta do rubric: só pré-nota %s" % (i, G.pre_nota(f, dup.get(i))["rotulo"]))
+                print("%d has no rubric answer: code check only, %s" % (i, G.pre_nota(f, dup.get(i))["label"]))
             continue
-        afirm = _ler(os.path.join(_pasta(a.out, i), "afirm.json"), [])
-        q = next((p.get("query") for p in idx["paginas"] if p["id"] == i), None) or idx.get("query")
+        afirm = _ler(os.path.join(_pasta(a.out, i), "claims.json"), [])
+        q = next((p.get("query") for p in idx["pages"] if p["id"] == i), None) or idx.get("query")
         nota = G.notar(f, resp, rep, dup.get(i), afirm, q)
-        _gravar(os.path.join(_pasta(a.out, i), "nota.json"), nota)
-        nota["reputacao_fontes"] = (rep or {}).get("fontes")
-        _gravar(os.path.join(_pasta(a.out, i), "relatorio.md"), G.relatorio_md(f, nota))
-        _gravar(os.path.join(_pasta(a.out, i), "relatorio.html"), H.pagina(f, nota))
+        _gravar(os.path.join(_pasta(a.out, i), "rating.json"), nota)
+        nota["reputation_sources"] = (rep or {}).get("sources")
+        _gravar(os.path.join(_pasta(a.out, i), "report.md"), G.relatorio_md(f, nota))
+        _gravar(os.path.join(_pasta(a.out, i), "report.html"), H.pagina(f, nota))
         print("%d | PQ %s%s | %s | %s" % (i, nota["pq"], (" | NM " + nota["nm"]) if nota.get("nm") else "",
-                                         f["url"][:70], "; ".join(nota["motivos"][:2])[:160]))
+                                         f["url"][:70], "; ".join(nota["reasons"][:2])[:160]))
         if a.ids:
-            print("   relatório: " + os.path.join(_pasta(a.out, i), "relatorio.html"))
+            print("   report: " + os.path.join(_pasta(a.out, i), "report.html"))
 
 
 def cmd_relatorio(a):
     idx = _indice(a.out)
     linhas = []
-    for p in idx["paginas"]:
-        f = _ler(os.path.join(_pasta(a.out, p["id"]), "fatos.json"))
-        n = _ler(os.path.join(_pasta(a.out, p["id"]), "nota.json"))
+    for p in idx["pages"]:
+        f = _ler(os.path.join(_pasta(a.out, p["id"]), "facts.json"))
+        n = _ler(os.path.join(_pasta(a.out, p["id"]), "rating.json"))
         if f:
             linhas.append((p["id"], f, n))
-    md, resumo = G.relatorio_site(linhas, _ler(os.path.join(a.out, "reputacao.json")), idx)
-    cam = os.path.join(a.out, "relatorio-site.md")
+    md, resumo = G.relatorio_site(linhas, _ler(os.path.join(a.out, "reputation.json")), idx)
+    cam = os.path.join(a.out, "site-report.md")
     _gravar(cam, md)
-    cam = os.path.join(a.out, "relatorio-site.html")
-    _gravar(cam, H.site(linhas, _ler(os.path.join(a.out, "reputacao.json")), idx))
+    cam = os.path.join(a.out, "site-report.html")
+    _gravar(cam, H.site(linhas, _ler(os.path.join(a.out, "reputation.json")), idx))
     print(resumo)
-    print("relatório: " + cam)
+    print("report: " + cam)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    def novo(nome, fn):
-        p = sub.add_parser(nome)
-        p.add_argument("--out", default=PADRAO_OUT)
+    def novo(nome, antigo, fn, ajuda):  # "antigo" is the former Portuguese name, kept as an alias
+        p = sub.add_parser(nome, aliases=[antigo] if antigo else [], help=ajuda, description=ajuda)
+        p.add_argument("--out", metavar="DIR", default=PADRAO_OUT, help="working folder (default: %(default)s)")
         p.set_defaults(fn=fn)
         return p
 
-    p = novo("coletar", cmd_coletar)
-    p.add_argument("--url", action="append")
-    p.add_argument("--lista")
-    p.add_argument("--sitemap")
-    p.add_argument("--site")
-    p.add_argument("--html")
-    p.add_argument("--locale", default="pt-BR")
-    p.add_argument("--query")
-    p.add_argument("--max", type=int)
-    p.add_argument("--pausa", type=float, default=1.0)
-    p.add_argument("--teto", type=int, default=12000)
-    p.add_argument("--afirmacoes", type=int, default=12)
-    p.add_argument("--refazer", action="store_true")
-    p = novo("triagem", cmd_triagem)
-    p.add_argument("--corte", type=int, default=3)
-    novo("rubric", cmd_rubric)
-    p = novo("ficha", cmd_ficha)
-    p.add_argument("ids", type=int, nargs="+")
-    p = novo("responder", cmd_responder)
-    p.add_argument("id", type=int, nargs="?")
-    p.add_argument("linha", nargs="*")
-    p.add_argument("--de")
-    p = novo("reputacao", cmd_reputacao)
-    p.add_argument("--nivel", required=True)
-    p.add_argument("--fontes", default="")
-    p = novo("notar", cmd_notar)
-    p.add_argument("ids", type=int, nargs="*")
-    p.add_argument("--todas", action="store_true")
-    novo("relatorio", cmd_relatorio)
+    p = novo("collect", "coletar", cmd_coletar, "download or read pages and extract facts and sheets")
+    p.add_argument("--url", action="append", help="page URL (repeatable)")
+    p.add_argument("--list", "--lista", dest="lista", metavar="FILE", help="text file with one URL per line")
+    p.add_argument("--sitemap", help="sitemap URL")
+    p.add_argument("--site", help="domain: finds the sitemap by itself")
+    p.add_argument("--html", metavar="FILE", help="read this local HTML instead of downloading --url")
+    p.add_argument("--locale", default="pt-BR", help="locale of the rating task (default: %(default)s)")
+    p.add_argument("--query", help="search query, for the Needs Met rating")
+    p.add_argument("--max", type=int, help="maximum number of URLs")
+    p.add_argument("--delay", "--pausa", dest="pausa", metavar="SECONDS", type=float, default=1.0,
+                   help="seconds between downloads (default: %(default)s)")
+    p.add_argument("--cap", "--teto", dest="teto", metavar="N", type=int, default=12000,
+                   help="maximum characters of Main Content in the sheet (default: %(default)s)")
+    p.add_argument("--claims", "--afirmacoes", dest="afirmacoes", metavar="N", type=int, default=12,
+                   help="maximum claims listed for the accuracy check (default: %(default)s)")
+    p.add_argument("--redo", "--refazer", dest="refazer", action="store_true", help="collect again URLs already collected")
+    p = novo("triage", "triagem", cmd_triagem, "code-only risk table and the sample to judge")
+    p.add_argument("--cutoff", "--corte", dest="corte", metavar="RISK", type=int, default=3,
+                   help="risk from which a page always enters the sample (default: %(default)s)")
+    novo("rubric", None, cmd_rubric, "print the rubric")
+    p = novo("sheet", "ficha", cmd_ficha, "print the sheet of each page")
+    p.add_argument("ids", type=int, nargs="+", metavar="ID")
+    p = novo("answer", "responder", cmd_responder, "validate and save rubric answers")
+    p.add_argument("id", type=int, nargs="?", metavar="ID")
+    p.add_argument("linha", nargs="*", metavar="k=v", help="answer line: \"k=v k=v ... | note\"")
+    p.add_argument("--from", "--de", dest="de", metavar="FILE", help="file with one \"ID: k=v ... | note\" per line")
+    p = novo("reputation", "reputacao", cmd_reputacao, "record the site reputation")
+    p.add_argument("--level", "--nivel", dest="nivel", metavar="LEVEL", required=True, help=" | ".join(G.REPUTACAO))
+    p.add_argument("--sources", "--fontes", dest="fontes", metavar="URLS", default="", help="URLs that support the level")
+    p = novo("rate", "notar", cmd_notar, "apply the rules and write rating and report")
+    p.add_argument("ids", type=int, nargs="*", metavar="ID", help="pages to rate (none: every judged page)")
+    p.add_argument("--all", "--todas", dest="todas", action="store_true", help="every judged page (the default without IDs)")
+    novo("report", "relatorio", cmd_relatorio, "write the site report")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")

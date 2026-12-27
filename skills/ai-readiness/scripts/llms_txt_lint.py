@@ -1,35 +1,34 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-llms-txt-lint — valida a estrutura de um arquivo `llms.txt` contra o formato
-que vem se firmando como padrão informal do setor (llmstxt.org): título em
-H1, resumo curto em blockquote, seções em H2 com listas de links markdown.
+llms-txt-lint: validates the structure of an `llms.txt` file against the
+format that became the informal standard (llmstxt.org): H1 title, short
+summary in a blockquote, H2 sections with lists of markdown links.
 
-O QUE FAZ
-    Confere, em ordem:
+WHAT IT DOES
+    Checks, in order:
 
-    1. A primeira linha não vazia é um H1 (`# Título`).
-    2. Existe um bloco de resumo em blockquote (`> ...`) logo depois do
-       título — a linha citável que resume o site em uma frase.
-    3. O restante do arquivo é organizado em seções H2 (`## Nome`).
-    4. Cada seção contém, predominantemente, itens de lista no formato
-       `- [texto](url): descrição opcional` — o formato que um agente de IA
-       consegue interpretar como link + rótulo sem ambiguidade.
-    5. Nenhum link markdown está quebrado (sintaxe `[texto](url)` malformada).
+    1. The first non-empty line is an H1 (`# Title`).
+    2. There is a summary blockquote (`> ...`) right after the title, the
+       quotable line that sums up the site in one sentence.
+    3. The rest of the file is organized in H2 sections (`## Name`).
+    4. Each section is mostly made of list items in the format
+       `- [text](url): optional description`, which an AI agent can read as
+       link + label without ambiguity.
+    5. No markdown link is broken (malformed `[text](url)` syntax).
 
-USO
+USAGE
     python llms_txt_lint.py llms.txt
     python llms_txt_lint.py llms.txt --strict
 
-LIMITAÇÕES
-    Confere a FORMA do arquivo (estrutura markdown), não se os links
-    listados existem de fato ou apontam para o lugar certo — para isso,
-    rode um checador de link à parte. O padrão llms.txt ainda não é uma
-    especificação formal única; esta ferramenta segue a convenção mais
-    citada (llmstxt.org) em 2026.
+LIMITATIONS
+    It checks the FORM of the file (markdown structure), not whether the
+    listed links exist or point to the right place; run a link checker for
+    that. llms.txt is not a single formal specification yet; this tool
+    follows the most cited convention (llmstxt.org) in 2026.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -42,16 +41,16 @@ ITEM_LISTA_LINK = re.compile(r"^-\s+\[([^\]]+)\]\(([^)]+)\)(:\s*.+)?$")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Valida a estrutura de um arquivo llms.txt.")
-    ap.add_argument("arquivo", help="arquivo llms.txt")
-    ap.add_argument("--strict", action="store_true", help="código de saída 1 se houver qualquer ATENÇÃO")
+    ap = argparse.ArgumentParser(description="Validate the structure of an llms.txt file.")
+    ap.add_argument("arquivo", metavar="file", help="llms.txt file")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 if there is any WARNING")
     args = ap.parse_args()
 
     try:
         with open(args.arquivo, encoding="utf-8") as fh:
             linhas = fh.read().splitlines()
     except OSError as exc:
-        print(f"Não consegui ler {args.arquivo}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.arquivo}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     atencoes: list[str] = []
@@ -59,14 +58,14 @@ def main() -> None:
 
     nao_vazias = [(i, l) for i, l in enumerate(linhas, start=1) if l.strip()]
     if not nao_vazias:
-        print("Arquivo vazio.", file=sys.stderr)
+        print("Empty file.", file=sys.stderr)
         sys.exit(2)
 
     primeira_num, primeira = nao_vazias[0]
     if not primeira.startswith("# "):
-        atencoes.append(f"linha {primeira_num}: primeira linha não vazia deveria ser um H1 (\"# Título\")")
+        atencoes.append(f"line {primeira_num}: the first non-empty line should be an H1 (\"# Title\")")
     else:
-        oks.append("H1 de título presente na primeira linha")
+        oks.append("title H1 present on the first line")
 
     resumo_encontrado = False
     for i, l in nao_vazias[1:4]:
@@ -76,15 +75,15 @@ def main() -> None:
         if l.startswith("#"):
             break
     if resumo_encontrado:
-        oks.append("bloco de resumo em blockquote presente logo após o título")
+        oks.append("summary blockquote present right after the title")
     else:
-        atencoes.append("sem bloco de resumo em blockquote (\"> ...\") logo depois do H1")
+        atencoes.append("no summary blockquote (\"> ...\") right after the H1")
 
     secoes_h2 = [i for i, l in enumerate(linhas, start=1) if re.match(r"^##\s+\S", l)]
     if not secoes_h2:
-        atencoes.append("nenhuma seção H2 encontrada (\"## Nome da seção\")")
+        atencoes.append("no H2 section found (\"## Section name\")")
     else:
-        oks.append(f"{len(secoes_h2)} seção/seções H2 encontrada(s)")
+        oks.append(f"{len(secoes_h2)} H2 section(s) found")
 
     for i, l in enumerate(linhas, start=1):
         stripped = l.strip()
@@ -93,7 +92,7 @@ def main() -> None:
         if ITEM_LISTA_LINK.match(stripped):
             continue
         if "[" in stripped or "(" in stripped:
-            atencoes.append(f"linha {i}: item de lista parece um link, mas não bate o formato \"- [texto](url): descrição\": \"{stripped[:70]}\"")
+            atencoes.append(f"line {i}: list item looks like a link but does not match the format \"- [text](url): description\": \"{stripped[:70]}\"")
 
     for i, l in enumerate(linhas, start=1):
         for m in re.finditer(r"\[[^\]]*\]\([^)]*\)", l):
@@ -102,16 +101,16 @@ def main() -> None:
                 continue
             url = LINK_MD.fullmatch(texto_url).group(2)
             if not url.strip():
-                atencoes.append(f"linha {i}: link markdown com URL vazia: \"{texto_url}\"")
+                atencoes.append(f"line {i}: markdown link with an empty URL: \"{texto_url}\"")
 
     print(f"\n=== llms-txt-lint: {args.arquivo} ===")
-    print(f"OK {len(oks)} | ATENÇÃO {len(atencoes)}\n")
+    print(f"OK {len(oks)} | WARNING {len(atencoes)}\n")
     for o in oks:
         print("  ok       " + o)
     for a in atencoes:
-        print("  ATENÇÃO  " + a)
+        print("  WARNING  " + a)
     if not atencoes:
-        print("\n  Estrutura dentro do padrão esperado.")
+        print("\n  Structure matches the expected format.")
 
     sys.exit(1 if (args.strict and atencoes) else 0)
 

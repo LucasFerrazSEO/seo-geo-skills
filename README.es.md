@@ -63,11 +63,11 @@ El agente recibe la instrucción de no añadir hallazgos propios en nombre de un
 
 ## Idioma
 
-Los archivos `SKILL.md` están en inglés. Los mensajes de los scripts y el informe de quality rater salen en portugués de Brasil, y el agente responde en tu idioma. Las heurísticas de `pt-br-prose-lint` y las listas de muletillas de `geo-lint` son propias del portugués. Los datos de `ai-visibility-measure`, `brazil-compliance`, `local-seo`, `international-seo` y `backlink-types` están en inglés, portugués y español. Las listas de `website-checklists` están en portugués de Brasil, y sus plantillas, en los tres idiomas.
+Los archivos `SKILL.md` están en inglés. Los mensajes de los scripts, el `--help`, los archivos exportados y el informe de quality rater salen en inglés, y el agente responde en tu idioma. Los nombres de opción en portugués de los repositorios de origen también funcionan. Las heurísticas de `pt-br-prose-lint` y las listas de muletillas de `geo-lint` son propias del portugués. Los datos de `ai-visibility-measure`, `brazil-compliance`, `local-seo`, `international-seo` y `backlink-types` están en inglés, portugués y español. Las listas de `website-checklists` están en portugués de Brasil, y sus plantillas, en los tres idiomas.
 
 ## De dónde vienen los scripts y los datos
 
-Los scripts y los datos son copias fijadas de 39 repositorios abiertos del mismo autor, cada uno con documentación completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). La excepción es `quality-rater`, publicada primero aquí. Este plugin cambia por versión. Consulta el [CHANGELOG.md](CHANGELOG.md).
+Los scripts y los datos provienen de 39 repositorios abiertos del mismo autor, cada uno con documentación completa: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). En este plugin, la salida de los scripts está en inglés; las comprobaciones y los umbrales son los mismos de los repositorios de origen. La excepción es `quality-rater`, publicada primero aquí. Este plugin cambia por versión. Consulta el [CHANGELOG.md](CHANGELOG.md).
 
 ## Pruebas
 

@@ -1,33 +1,29 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-og-image-check — confere se a `og:image` de uma URL existe e mede sua
-largura e altura reais, para saber se ela cumpre o mínimo recomendado
-(1200px de largura) antes de a imagem aparecer cortada ou pixelada em um
-compartilhamento.
+og-image-check: checks whether the `og:image` of a URL exists and measures its
+real width and height, to know if it meets the recommended minimum (1200px
+wide) before the image shows up cropped or pixelated in a share.
 
-O QUE FAZ
-    1. Busca a URL informada e extrai o valor de `og:image` (e
-       `twitter:image` como alternativa, se `og:image` faltar).
-    2. Baixa só os primeiros bytes necessários da imagem (lê em pedaços até
-       achar o cabeçalho de dimensão, sem baixar o arquivo inteiro quando
-       possível) e faz o parsing binário do formato — PNG, JPEG, GIF e WEBP
-       — para extrair largura e altura reais, sem depender de nenhuma
-       biblioteca de imagem (Pillow, etc).
-    3. Compara a largura contra o mínimo informado (padrão 1200px).
+WHAT IT DOES
+    1. Fetches the URL and extracts the value of `og:image` (and
+       `twitter:image` as a fallback, if `og:image` is missing).
+    2. Downloads the start of the image and parses the binary header of the
+       format (PNG, JPEG, GIF or WEBP) to get the real width and height, with
+       no image library (Pillow etc.).
+    3. Compares the width with the given minimum (default 1200px).
 
-USO
-    python og_image_check.py https://exemplo.com/pagina/
-    python og_image_check.py https://exemplo.com/pagina/ --minimo 1200
+USAGE
+    python og_image_check.py https://example.com/page/
+    python og_image_check.py https://example.com/page/ --min-width 1200
 
-LIMITAÇÕES
-    Só biblioteca padrão (`urllib`), sem execução de JavaScript — se a
-    página monta a tag `og:image` via JavaScript no navegador, este script
-    não vê. Cobre PNG, JPEG, GIF e WEBP (os formatos usados hoje em
-    og:image); AVIF não tem parsing de dimensão aqui.
+LIMITATIONS
+    Standard library only (`urllib`), with no JavaScript: if the page builds
+    the `og:image` tag in the browser, this script does not see it. Covers
+    PNG, JPEG, GIF and WEBP; AVIF dimensions are not parsed.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -130,47 +126,47 @@ def dimensoes(dados: bytes) -> tuple[int, int] | None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Confere existência e dimensões da og:image de uma URL.")
-    ap.add_argument("url", help="URL da página")
-    ap.add_argument("--minimo", type=int, default=1200, help="largura mínima recomendada em px (padrão 1200)")
+    ap = argparse.ArgumentParser(description="Check the existence and dimensions of the og:image of a URL.")
+    ap.add_argument("url", help="page URL")
+    ap.add_argument("--min-width", "--minimo", dest="minimo", metavar="PX", type=int, default=1200, help="recommended minimum width in px (default 1200)")
     args = ap.parse_args()
 
     try:
         html = busca_texto(args.url)
     except (urllib.error.URLError, TimeoutError) as exc:
-        print(f"Falha ao buscar {args.url}: {exc}", file=sys.stderr)
+        print(f"Failed to fetch {args.url}: {exc}", file=sys.stderr)
         sys.exit(1)
 
     imagem_url = extrai_meta(html, "og:image") or extrai_meta(html, "twitter:image")
     if not imagem_url:
         print(f"\n=== og-image-check: {args.url} ===\n")
-        print("ATENÇÃO  nenhuma tag og:image nem twitter:image encontrada")
+        print("WARNING  no og:image or twitter:image tag found")
         sys.exit(1)
 
     if imagem_url.startswith("//"):
         imagem_url = "https:" + imagem_url
 
     print(f"\n=== og-image-check: {args.url} ===\n")
-    print(f"Imagem: {imagem_url}")
+    print(f"Image: {imagem_url}")
 
     try:
         dados = busca_bytes(imagem_url)
     except (urllib.error.URLError, TimeoutError) as exc:
-        print(f"ATENÇÃO  não consegui baixar a imagem: {exc}")
+        print(f"WARNING  could not download the image: {exc}")
         sys.exit(1)
 
     dim = dimensoes(dados)
     if not dim:
-        print("ATENÇÃO  imagem baixada, mas não consegui ler as dimensões "
-              "(formato não suportado por este script, ou arquivo corrompido)")
+        print("WARNING  image downloaded, but could not read the dimensions "
+              "(format not supported by this script, or corrupted file)")
         sys.exit(1)
 
     largura, altura = dim
-    print(f"Dimensões: {largura}x{altura}px")
+    print(f"Dimensions: {largura}x{altura}px")
     if largura >= args.minimo:
-        print(f"ok  largura >= {args.minimo}px")
+        print(f"ok  width >= {args.minimo}px")
         sys.exit(0)
-    print(f"ATENÇÃO  largura abaixo do mínimo recomendado de {args.minimo}px")
+    print(f"WARNING  width below the recommended minimum of {args.minimo}px")
     sys.exit(1)
 
 

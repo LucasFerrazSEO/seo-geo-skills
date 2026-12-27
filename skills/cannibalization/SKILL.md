@@ -26,7 +26,7 @@ S/gsc_cannibalization_finder.py export.csv --brand "brand,brand name" --csv out.
 ```
 
 - `--min-impressions 10`: minimum impressions for a URL to count on a query.
-- `--share 20`: minimum share of the second URL, in percent, for high severity.
+- `--share 20`: minimum share of the second URL, in percent, for `HIGH` severity.
 - `--brand`: comma-separated brand terms; queries that contain them are left out.
 - `--decimal auto|comma|dot`, `--top N`, `--json file`, `--strict`.
 
@@ -37,10 +37,10 @@ Try it: `S/gsc_cannibalization_finder.py examples/gsc-export-example.csv`
 Compare the organic top 10 of each search. Input is one JSON file per search with the result URLs (see `examples/busca-a.json`).
 
 ```
-S/serp_overlap.py a.json b.json c.json --minimo 4
+S/serp_overlap.py a.json b.json c.json --min-shared 4
 ```
 
-Searches that share at least `--minimo` URLs are grouped: the engine already answers them with the same pages, so one page tends to serve both. `--fetch` collects the results through an API and needs `SERPER_API_KEY`; without it, build the JSON from results you read yourself.
+Searches that share at least `--min-shared` URLs are grouped: the engine already answers them with the same pages, so one page tends to serve both. `--fetch` collects the results through an API and needs `SERPER_API_KEY`; without it, build the JSON from results you read yourself.
 
 ## 3. Which page type the search favors
 

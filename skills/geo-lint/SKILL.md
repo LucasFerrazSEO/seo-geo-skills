@@ -15,7 +15,7 @@ Five checks that read a local file and never call the network. The scripts decid
 - Never state that a page will be cited or ranked. The checks remove known obstacles; they do not produce citations.
 - The thresholds are editorial defaults, adjustable by flag. Never present them as numbers used by Google or by any AI system.
 - Report only what a script printed. Do not add findings from your own reading under a script's name.
-- Script messages are in Brazilian Portuguese. Report to the user in the user's language.
+- Report to the user in the user's language; script messages are in English.
 
 ## Steps
 
@@ -35,10 +35,10 @@ S/anti_citation_directives_check.py page.html
 
 | Script | What it flags |
 |---|---|
-| `citability_lint.py` | paragraphs outside the word range (`--min-words` 40, `--max-words` 170), vague openings, numbers with no source nearby, filler phrases. `--sem-contracoes` adds colloquial contractions in Portuguese. `--termos-extra file.txt` adds your own filler list. |
+| `citability_lint.py` | paragraphs outside the word range (`--min-words` 40, `--max-words` 170), vague openings, numbers with no source nearby, filler phrases. `--check-contractions` adds colloquial contractions in Portuguese. `--extra-terms file.txt` adds your own filler list. |
 | `chunk_boundary_lint.py` | first paragraph of an H2 or H3 section that does not stand on its own outside the page (opens with a pronoun or a reference to the section above). |
-| `heading_structure_lint.py` | skipped levels, missing or repeated H1, empty headings. `--sem-h1` for fragments that must not carry an H1. |
-| `faq_schema_parity_check.py` | questions visible on the page and missing from `FAQPage`, and the reverse. `--marcador-faq "FAQ,Perguntas frequentes"` sets the headings that open the visible FAQ. |
+| `heading_structure_lint.py` | skipped levels, missing or repeated H1, empty headings. `--no-h1` for fragments that must not carry an H1. |
+| `faq_schema_parity_check.py` | questions visible on the page and missing from `FAQPage`, and the reverse. `--faq-marker "FAQ,Frequently asked questions"` sets the headings that open the visible FAQ. |
 | `anti_citation_directives_check.py` | `nosnippet`, `max-snippet:0`, `noarchive` and `data-nosnippet`. Pass `--header "<value>"` when you already have the `X-Robots-Tag` header. |
 
 Add `--strict` where available to get exit code 1 on any warning (useful in CI).

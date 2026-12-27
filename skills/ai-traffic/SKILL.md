@@ -24,10 +24,10 @@ Input: Apache or Nginx access log in the combined format. Use `-` for standard i
 
 ```
 S/ai_crawler_log_parser.py access.log
-S/ai_crawler_log_parser.py access.log --categoria busca --caminho-contem /blog/ --amostra 10
+S/ai_crawler_log_parser.py access.log --category search --path-contains /blog/ --samples 10
 ```
 
-Prints, per bot, the hits, the first and last visit and sample paths, grouped by category: `busca` (search and answers), `treinamento` (training) and `outros`. If many lines are reported outside the format, the log is not in the combined format: say it and ask for the right one.
+Prints, per bot, the hits, the first and last visit and sample paths, grouped by category: `search` (search and answers), `training` and `other`. If many lines are reported outside the format, the log is not in the combined format: say it and ask for the right one.
 
 A site behind a CDN may serve cached pages without reaching the server. In that case the origin log undercounts bots; ask for the CDN log.
 

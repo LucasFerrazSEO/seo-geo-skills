@@ -21,7 +21,7 @@ Standard library only. No network.
 
 ```
 S/ai_prose_patterns_pt.py text.md
-S/ai_prose_patterns_pt.py --texto "Qual é o segredo? Planejamento."
+S/ai_prose_patterns_pt.py --text "Qual é o segredo? Planejamento."
 ```
 
 Six patterns, each printed with the count and one example from the text:

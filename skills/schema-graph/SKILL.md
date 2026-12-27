@@ -26,9 +26,9 @@ S/entity_sameas_check.py page.html --offline
 S/entity_sameas_check.py https://example.com --json report.json
 ```
 
-`jsonld_graph_check.py` takes `.html` or `.json`, one or many files, and reports missing `@id`, duplicated `@id`, references to an `@id` that no node declares, and nodes that nothing points to. `--permitir-externo https://schema.org` accepts an external prefix as a valid reference.
+`jsonld_graph_check.py` takes `.html` or `.json`, one or many files, and reports missing `@id`, duplicated `@id`, references to an `@id` that no node declares, and nodes that nothing points to. `--allow-external https://schema.org` accepts an external prefix as a valid reference.
 
-`entity_sameas_check.py` audits `Organization` and `Person` nodes: dead or redirected `sameAs` URLs, profiles that do not match the entity, a Wikidata check and `@id` consistency across pages (`--urls url1 url2 ...`). `--sem-wikidata` skips the Wikidata API. `--todos` also audits nodes with no `@id`.
+`entity_sameas_check.py` audits `Organization` and `Person` nodes: dead or redirected `sameAs` URLs, profiles that do not match the entity, a Wikidata check and `@id` consistency across pages (`--urls url1 url2 ...`). `--no-wikidata` skips the Wikidata API. `--all` also audits nodes with no `@id`.
 
 Fix errors in this order: duplicated `@id`, dangling reference, isolated node, `sameAs`.
 

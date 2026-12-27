@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ai-prose-patterns-pt: aponta seis construcoes estruturais comuns em texto de IA, em portugues.
+"""ai-prose-patterns-pt: point out six structural patterns common in AI text, in Portuguese.
 
-Uso:
-    python ai_prose_patterns_pt.py arquivo.txt [outro.md ...]   # txt, md ou html
-    python ai_prose_patterns_pt.py --texto "trecho aqui"
-    cat texto.md | python ai_prose_patterns_pt.py               # le a entrada padrao
+Usage:
+    python ai_prose_patterns_pt.py file.txt [other.md ...]   # txt, md or html
+    python ai_prose_patterns_pt.py --text "passage here"
+    cat text.md | python ai_prose_patterns_pt.py             # reads standard input
 
-E heuristica com falso positivo: cada aviso pede revisao humana. Codigo de saida 0
-sempre (a ferramenta nao reprova, so avisa). Biblioteca padrao apenas, Python 3.9+.
+It is a heuristic with false positives: every warning asks for human review. The exit code
+is always 0 (the tool never fails a text, it only warns). Standard library only, Python 3.9+.
 """
 import argparse
 import html
@@ -16,20 +16,20 @@ import re
 import sys
 
 PADROES = [
-    ("pergunta retórica respondida na hora",
+    ("rhetorical question answered at once",
      r"(?:^|[.!?]\s+)([A-ZÀ-Ú][^.?!\n]{0,30}\?)\s+([A-ZÀ-Ú][^.?!\n]{1,45}[.!])", 0),
-    ("listagem negativa",
+    ("negative listing",
      r"\bN[ãa]o (?:é|e|são) [^.!?\n]{1,50}[.!]\s+N[ãa]o (?:é|e|são) [^.!?\n]{1,50}[.!]", 0),
-    ("gerúndio de análise no fim da frase",
+    ("analysis gerund at the end of the sentence",
      r",\s+(?:reforçando|destacando|evidenciando|ressaltando|sublinhando|demonstrando|refletindo|consolidando)"
      r"\s+(?:a|o|as|os|que|como)\b[^.!?\n]{0,80}[.!]", re.IGNORECASE),
-    ("falsa amplitude",
+    ("false range",
      r"\b(?:de|desde) (?:pequen\w+|micro\w*|iniciante\w*|quem está começando)\b[^.,;!?\n]{0,40}"
      r"\b(?:a|até|ao) (?:grand\w+|especialista\w*|quem já)\b", re.IGNORECASE),
-    ("franqueza autocertificada",
+    ("self-certified candor",
      r"\b(?:a resposta honesta|sendo bem honest[oa]|sendo honest[oa]|para ser sincer[oa]|a verdade é que)\b",
      re.IGNORECASE),
-    ("fragmentação dramática",
+    ("dramatic fragmentation",
      r"(?:^|(?<=[.!?]))[ \t]*(?:[A-ZÀ-Ú]\w*(?:[ \t]+\w+){0,2}[.!](?:[ \t]+|$)){3,}", 0),
 ]
 
@@ -53,27 +53,27 @@ def analisar(texto):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("arquivos", nargs="*")
-    ap.add_argument("--texto", default=None)
+    ap.add_argument("arquivos", metavar="file", nargs="*", help="txt, md or html file(s) (default: standard input)")
+    ap.add_argument("--text", "--texto", dest="texto", metavar="TEXT", default=None, help="passage to check")
     a = ap.parse_args()
     entradas = []
     if a.texto is not None:
-        entradas.append(("--texto", a.texto))
+        entradas.append(("--text", a.texto))
     for f in a.arquivos:
         try:
             with open(f, encoding="utf-8") as fh:
                 entradas.append((f, fh.read()))
         except (OSError, UnicodeDecodeError) as e:
-            print(f"ERRO {f}: {e}", file=sys.stderr)
+            print(f"ERROR {f}: {e}", file=sys.stderr)
             sys.exit(2)
     if not entradas:
         entradas.append(("stdin", sys.stdin.read()))
     for nome, txt in entradas:
         achados = analisar(txt)
         if not achados:
-            print(f"OK {nome}: nenhuma das 6 construções encontrada")
+            print(f"OK {nome}: none of the 6 patterns found")
         for n, q, ex in achados:
-            print(f"AVISO {nome}: {n} x{q} (ex.: {ex!r})")
+            print(f"WARNING {nome}: {n} x{q} (e.g. {ex!r})")
 
 
 if __name__ == "__main__":

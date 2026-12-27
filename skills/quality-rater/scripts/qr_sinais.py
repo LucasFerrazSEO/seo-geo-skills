@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""qr_sinais.py — fatos da página extraídos por código (zero LLM).
+"""qr_sinais.py: page facts extracted by code (no LLM).
 
-Entrada: HTML bruto + URL + cabeçalhos. Saída: dict de fatos, blocos do
-conteúdo principal (MC) e afirmações candidatas à checagem de exatidão.
-Vocabulário em português e inglês. Nada aqui julga: só mede.
+Input: raw HTML + URL + headers. Output: dict of facts, blocks of the Main
+Content (MC) and candidate claims for the accuracy check.
+The vocabulary covers Portuguese and English. Nothing here judges: it only measures.
 """
 import json
 import re
@@ -18,7 +18,7 @@ try:
 except ImportError:  # pragma: no cover
     PARSER = "html.parser"
 
-# ---------------------------------------------------------------- vocabulário
+# ---------------------------------------------------------------- vocabulary
 STOP = {
     "pt": set("de a o que e do da em um para com não uma os no se na por mais as dos como mas ao ele das à seu sua ou "
               "quando muito nos já eu também só pelo pela até isso ela entre depois sem mesmo aos seus quem nas me esse "
@@ -33,11 +33,11 @@ STOP = {
 }
 
 RE_LINK = {
-    "sobre": r"\b(sobre|quem somos|a empresa|nossa hist[oó]ria|institucional|about|who we are|autor)\b",
-    "contato": r"\b(contato|fale conosco|fale com|atendimento|contact|orçamento|orcamento)\b",
-    "privacidade": r"(privacidade|privacy|lgpd|cookies)",
-    "termos": r"(termos|terms|condi[cç][oõ]es)",
-    "troca_frete": r"(troca|devolu|frete|entrega|shipping|returns|refund|reembolso)",
+    "about": r"\b(sobre|quem somos|a empresa|nossa hist[oó]ria|institucional|about|who we are|autor)\b",
+    "contact": r"\b(contato|fale conosco|fale com|atendimento|contact|orçamento|orcamento)\b",
+    "privacy": r"(privacidade|privacy|lgpd|cookies)",
+    "terms": r"(termos|terms|condi[cç][oõ]es)",
+    "returns_shipping": r"(troca|devolu|frete|entrega|shipping|returns|refund|reembolso)",
     "editorial": r"(pol[ií]tica editorial|editorial|corre[cç][oõ]es|metodologia|como avaliamos)",
 }
 RE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -78,17 +78,17 @@ RE_NUM = re.compile(r"(\d+[.,]?\d*\s?%|R\$\s?\d|US\$\s?\d|\b\d{1,3}(?:\.\d{3})+\
 SENSIVEL = re.compile(r"(senha|password|cpf|cart[aã]o|card.?number|cvv|cvc|ssn|rg\b|conta.?banc)", re.I)
 
 YMYL = {
-    "saude": r"(sintoma|doença|tratamento|diagn[oó]stic|medicament|rem[eé]dio|dosagem|cirurgia|c[aâ]ncer|"
+    "health": r"(sintoma|doença|tratamento|diagn[oó]stic|medicament|rem[eé]dio|dosagem|cirurgia|c[aâ]ncer|"
              r"gravidez|sa[uú]de mental|depress[aã]o|ansiedade|suic[ií]d|vacina|dieta|emagrec|nutri[cç]|"
              r"m[eé]dic[oa]|cl[ií]nica|hospital|terapia|psiqui|odonto|primeiros socorros|symptom|disease|"
              r"treatment|medication|surgery|health)",
-    "financas": r"(investiment|empr[eé]stimo|financiamento|cr[eé]dito|juros|imposto|aposentadoria|seguro|"
+    "finance": r"(investiment|empr[eé]stimo|financiamento|cr[eé]dito|juros|imposto|aposentadoria|seguro|"
                 r"previd[eê]ncia|a[cç][oõ]es|bolsa de valores|cripto|bitcoin|d[ií]vida|banc[oá]|cons[oó]rcio|"
                 r"declara[cç][aã]o de imposto|contabilidade|loan|mortgage|invest|tax|insurance|retirement)",
-    "sociedade": r"(elei[cç]|voto|candidat|governo|lei\b|legisla|direitos|processo judicial|advogad|"
+    "society": r"(elei[cç]|voto|candidat|governo|lei\b|legisla|direitos|processo judicial|advogad|"
                  r"jur[ií]dic|div[oó]rcio|guarda|heran[cç]a|imigra[cç]|visto|not[ií]cia|election|"
                  r"lawsuit|legal advice|immigration)",
-    "seguranca": r"(seguran[cç]a|acidente|inc[eê]ndio|el[eé]tric|g[aá]s|arma|veneno|t[oó]xic|emerg[eê]ncia|"
+    "safety": r"(seguran[cç]a|acidente|inc[eê]ndio|el[eé]tric|g[aá]s|arma|veneno|t[oó]xic|emerg[eê]ncia|"
                  r"evacua|freio|airbag|safety|hazard|poison|emergency)",
 }
 
@@ -118,7 +118,7 @@ def idioma(texto):
         return {"lang": None, "conf": 0}
     pts = {k: sum(1 for t in toks if t in v) / len(toks) for k, v in STOP.items()}
     ordem = sorted(pts.items(), key=lambda x: -x[1])
-    return {"lang": ordem[0][0], "conf": round(ordem[0][1] - ordem[1][1], 3), "taxas": {k: round(v, 3) for k, v in pts.items()}}
+    return {"lang": ordem[0][0], "conf": round(ordem[0][1] - ordem[1][1], 3), "rates": {k: round(v, 3) for k, v in pts.items()}}
 
 
 # --------------------------------------------------------------------- schema
@@ -167,7 +167,7 @@ def schema(soup, url="", host=""):
     base = url.rstrip("/")
     por_id = {n["@id"]: n for n in nos if n.get("@id") and n.get("name")}
 
-    def _nome(x):  # resolve referência {"@id": ...} dentro do grafo
+    def _nome(x):  # resolves {"@id": ...} references inside the graph
         if isinstance(x, list) and x:
             return _nome(x[0])
         if isinstance(x, dict):
@@ -182,33 +182,33 @@ def schema(soup, url="", host=""):
     def do_site(n):
         return host and host in str(n.get("url") or n.get("@id") or "")
 
-    # nós da própria página e do próprio site primeiro (schema de terceiros citados não vale como autoria)
+    # nodes of the page itself and of the site first (schema of cited third parties is not authorship)
     nos.sort(key=lambda n: 0 if desta_pagina(n) else 1 if do_site(n) else 2)
-    out = {"tipos": sorted({t for n in nos for t in _tipos(n) if t}), "autor": None, "publicado": None,
-           "modificado": None, "revisado_por": None, "same_as": 0, "nota_agregada": None, "org": None,
-           "telefone": None, "endereco": False, "faq": 0}
+    out = {"types": sorted({t for n in nos for t in _tipos(n) if t}), "author": None, "published": None,
+           "modified": None, "reviewed_by": None, "same_as": 0, "aggregate_rating": None, "org": None,
+           "phone": None, "address": False, "faq": 0}
     for n in nos:
         ts = set(_tipos(n))
         if ts & (ARTIGO | {"WebPage", "ProfilePage", "AboutPage"}) and (desta_pagina(n) or len(nos) < 4):
-            if n.get("author") and not out["autor"] and ts & ARTIGO:
-                out["autor"] = _nome(n["author"])
-            out["publicado"] = out["publicado"] or n.get("datePublished")
-            out["modificado"] = out["modificado"] or n.get("dateModified")
+            if n.get("author") and not out["author"] and ts & ARTIGO:
+                out["author"] = _nome(n["author"])
+            out["published"] = out["published"] or n.get("datePublished")
+            out["modified"] = out["modified"] or n.get("dateModified")
         if n.get("reviewedBy"):
-            out["revisado_por"] = _nome(n["reviewedBy"])
+            out["reviewed_by"] = _nome(n["reviewedBy"])
         sa = n.get("sameAs")
         if sa:
             out["same_as"] = max(out["same_as"], len(sa) if isinstance(sa, list) else 1)
         ar = n.get("aggregateRating")
         if isinstance(ar, dict):
-            out["nota_agregada"] = {"valor": ar.get("ratingValue"), "n": ar.get("reviewCount") or ar.get("ratingCount")}
+            out["aggregate_rating"] = {"value": ar.get("ratingValue"), "n": ar.get("reviewCount") or ar.get("ratingCount")}
         if ts & ORG and (do_site(n) or not host):
-            # a organização-mãe (sem parentOrganization) vence o departamento (v0.1.1, calibragem 2026-11-16)
+            # the parent organization (no parentOrganization) wins over the department
             mae = not n.get("parentOrganization")
             if n.get("name") and (not out["org"] or (mae and not out.get("_org_mae"))):
                 out["org"], out["_org_mae"] = n.get("name"), mae
-            out["telefone"] = out["telefone"] or n.get("telephone")
-            out["endereco"] = out["endereco"] or bool(n.get("address"))
+            out["phone"] = out["phone"] or n.get("telephone")
+            out["address"] = out["address"] or bool(n.get("address"))
         if "FAQPage" in ts:
             me = n.get("mainEntity")
             out["faq"] = len(me) if isinstance(me, list) else 1
@@ -216,7 +216,7 @@ def schema(soup, url="", host=""):
     return out
 
 
-# ------------------------------------------------------------------ MC e blocos
+# ------------------------------------------------------------------ MC and blocks
 def _limpar(soup):
     for c in soup.find_all(string=lambda s: isinstance(s, Comment)):
         c.extract()
@@ -224,7 +224,7 @@ def _limpar(soup):
     total = len(corpo.get_text(" ", strip=True)) or 1
     for t in corpo.find_all(RUIDO_TAGS):
         t.decompose()
-    for t in corpo.find_all("button"):  # botão curto é controle; botão longo costuma ser pergunta de FAQ
+    for t in corpo.find_all("button"):  # a short button is a control; a long one is usually a FAQ question
         if len(t.get_text(" ", strip=True).split()) <= 4:
             t.decompose()
     for t in corpo.find_all("header"):
@@ -251,7 +251,7 @@ def _raiz(corpo):
 
 
 def blocos(raiz):
-    """Lista de (tipo, texto) na ordem da página. tipo: h1..h6, li, tr, p."""
+    """List of (type, text) in page order. type: h1..h6, li, tr, p."""
     out, atual, chave = [], [], None
 
     def fecha():
@@ -303,8 +303,8 @@ def mc_texto(bl):
 
 
 def enxugar(bl, teto):
-    """MC dentro do teto de caracteres: todos os headings ficam; o corpo de cada
-    seção é cortado na mesma proporção, com a marca do que saiu."""
+    """MC within the character cap: every heading stays; the body of each section
+    is cut in the same proportion, with a mark of what was removed."""
     texto = mc_texto(bl)
     if len(texto) <= teto:
         return texto, False
@@ -341,14 +341,14 @@ def _montar(secoes, fator):
                 if sobra > 80:
                     linhas.append(t[:sobra].rsplit(" ", 1)[0] + "…")
                     resto -= sobra
-                linhas.append("[…+%d car.]" % resto)
+                linhas.append("[…+%d char]" % resto)
                 break
             linhas.append(("- " if tipo == "li" else "| " if tipo == "tr" else "") + t)
             usado += len(t)
     return "\n".join(linhas).strip()
 
 
-# ------------------------------------------------------------------ afirmações
+# ------------------------------------------------------------------ claims
 def afirmacoes(bl, n=12):
     cand, visto = [], set()
     for tipo, t in bl:
@@ -368,7 +368,7 @@ def afirmacoes(bl, n=12):
     return [f if len(f) <= 240 else f[:237] + "…" for _, _, f in cand[:n]]
 
 
-# ---------------------------------------------------------------------- datas
+# ---------------------------------------------------------------------- dates
 def _iso(s):
     if not s:
         return None
@@ -377,8 +377,8 @@ def _iso(s):
 
 
 def datas(soup, texto, sch):
-    pub = _iso(sch["publicado"])
-    mod = _iso(sch["modificado"])
+    pub = _iso(sch["published"])
+    mod = _iso(sch["modified"])
     for prop, alvo in (("article:published_time", "pub"), ("article:modified_time", "mod"), ("og:updated_time", "mod")):
         m = soup.find("meta", property=prop)
         if m and m.get("content"):
@@ -405,11 +405,11 @@ def datas(soup, texto, sch):
             idade = (date.today() - datetime.strptime(ref, "%Y-%m-%d").date()).days
         except ValueError:
             pass
-    return {"publicado": pub, "modificado": mod, "visiveis": vis[-5:], "n_visiveis": len(vis),
-            "ano_max_texto": anos[-1] if anos else None, "idade_dias": idade}
+    return {"published": pub, "modified": mod, "visible": vis[-5:], "visible_count": len(vis),
+            "max_year_in_text": anos[-1] if anos else None, "age_days": idade}
 
 
-# ------------------------------------------------------------------- principal
+# ------------------------------------------------------------------- main
 def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, n_afirm=12):
     cab = {k.lower(): v for k, v in (cabecalhos or {}).items()}
     soup = BeautifulSoup(html, PARSER)
@@ -425,7 +425,7 @@ def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, 
     h1 = [_txt(h.get_text(" ")) for h in soup.find_all("h1")]
     can = soup.find("link", rel=lambda v: v and "canonical" in v)
 
-    # links (no HTML inteiro, antes da limpeza)
+    # links (in the whole HTML, before the cleanup)
     lk = {k: False for k in RE_LINK}
     interno = externo = patroc = afil = 0
     dom_ext, fontes = set(), 0
@@ -452,7 +452,7 @@ def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, 
         else:
             externo += 1
             dom_ext.add(h)
-            # política editorial pode morar em domínio irmão (site do autor): vale o link, mesmo externo
+            # the editorial policy may live on a sibling domain (the author's site): the link counts, even external
             if re.search(RE_LINK["editorial"], ancora) or re.search(RE_LINK["editorial"], urlparse(alvo).path.lower().replace("-", " ")):
                 lk["editorial"] = True
             rel = " ".join(a.get("rel") or [])
@@ -463,7 +463,7 @@ def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, 
             if re.search(r"(\.gov|\.edu|\.jus\.br|doi\.org|\.org\.br|scielo|pubmed|ncbi|who\.int|ibge)", h):
                 fontes += 1
 
-    # anúncios e formulários
+    # ads and forms
     fontes_script = " ".join((s.get("src") or "") for s in soup.find_all(["script", "iframe"]))
     redes = sorted({r for r in REDES_ANUNCIO if r in fontes_script.lower()})
     slots = len(soup.select("ins.adsbygoogle, [id^=div-gpt-ad], [class*=ad-slot], [class*=adsbygoogle]"))
@@ -475,8 +475,8 @@ def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, 
     n_img = soup.find_all("img")
     n_forms = len(soup.find_all("form"))
 
-    # autoria
-    autor = sch["autor"] or meta(nome="author")
+    # authorship
+    autor = sch["author"] or meta(nome="author")
     if not autor:
         el = soup.select_one("[rel=author], [class*=author-name], [class*=byline], [itemprop=author]")
         if el:
@@ -513,37 +513,37 @@ def extrair(html, url, status=200, cabecalhos=None, locale="pt-BR", teto=12000, 
 
     emails = sorted({e.lower() for e in RE_EMAIL.findall(texto_total) if not e.lower().endswith((".png", ".jpg", ".webp"))})
     fatos = {
-        "url": url, "dominio": host, "status": status, "https": url.lower().startswith("https"),
+        "url": url, "domain": host, "status": status, "https": url.lower().startswith("https"),
         "cache": {"cf": cab.get("cf-cache-status"), "age": cab.get("age")},
-        "titulo": titulo, "meta_desc": meta(nome="description"), "h1": h1[:3], "n_h1": len(h1),
+        "title": titulo, "meta_desc": meta(nome="description"), "h1": h1[:3], "n_h1": len(h1),
         "canonical": can.get("href") if can else None, "robots": meta(nome="robots") or cab.get("x-robots-tag"),
         "lang_attr": (soup.html.get("lang") if soup.html else None), "og_type": meta(prop="og:type"),
-        "idioma": lg, "idioma_ok": (lg["lang"] == alvo) if lg["lang"] else None, "locale": locale,
-        "palavras_mc": pal_mc, "palavras_total": pal_total, "mc_ratio": round(pal_mc / pal_total, 2),
-        "mc_origem": origem, "headings": len(heads), "intro_palavras": intro, "frases_repetidas": rep,
-        "tabelas": len(soup.find_all("table")), "imagens": len(n_img),
-        "imagens_sem_alt": sum(1 for i in n_img if not (i.get("alt") or "").strip()),
-        "links": {"internos": interno, "externos": externo, "dominios_ext": len(dom_ext), "fontes_fortes": fontes,
-                  "patrocinados": patroc, "afiliados": afil},
-        "resp": {**lk, "email": bool(emails) or mailto, "telefone": tel or bool(sch["telefone"]) or bool(RE_FONE.search(texto_total)),
-                 "whatsapp": wa, "cep": bool(RE_CEP.search(texto_total)), "cnpj": bool(RE_CNPJ.search(texto_total)),
-                 "endereco_schema": sch["endereco"],
-                 "conselho": bool(RE_CONSELHO.search(texto_total))},
-        "autor": autor, "link_autor": link_autor,
-        "datas": datas(soup, texto_total, sch),
-        "schema": {k: sch[k] for k in ("tipos", "org", "same_as", "nota_agregada", "revisado_por", "faq")},
-        "anuncios": {"redes": redes, "slots": slots, "divulgacao": bool(RE_DIVULGA.search(texto_total)),
-                     "sobreposicoes": sobrepos},
-        "forms": {"n": n_forms, "sensiveis": sens},
-        "marcas": {"ia": bool(RE_IA.search(texto_total)), "paywall": bool(RE_PAYWALL.search(texto_total)),
-                   "erro": status >= 400 or (pal_mc < 150 and bool(RE_ERRO.search(texto_total))),
+        "language": lg, "language_ok": (lg["lang"] == alvo) if lg["lang"] else None, "locale": locale,
+        "mc_words": pal_mc, "total_words": pal_total, "mc_ratio": round(pal_mc / pal_total, 2),
+        "mc_source": origem, "headings": len(heads), "intro_words": intro, "repeated_sentences": rep,
+        "tables": len(soup.find_all("table")), "images": len(n_img),
+        "images_without_alt": sum(1 for i in n_img if not (i.get("alt") or "").strip()),
+        "links": {"internal": interno, "external": externo, "external_domains": len(dom_ext), "strong_sources": fontes,
+                  "sponsored": patroc, "affiliate": afil},
+        "site_info": {**lk, "email": bool(emails) or mailto, "phone": tel or bool(sch["phone"]) or bool(RE_FONE.search(texto_total)),
+                 "whatsapp": wa, "postal_code": bool(RE_CEP.search(texto_total)), "cnpj": bool(RE_CNPJ.search(texto_total)),
+                 "address_schema": sch["address"],
+                 "professional_license": bool(RE_CONSELHO.search(texto_total))},
+        "author": autor, "author_link": link_autor,
+        "dates": datas(soup, texto_total, sch),
+        "schema": {k: sch[k] for k in ("types", "org", "same_as", "aggregate_rating", "reviewed_by", "faq")},
+        "ads": {"networks": redes, "slots": slots, "disclosure": bool(RE_DIVULGA.search(texto_total)),
+                     "overlays": sobrepos},
+        "forms": {"n": n_forms, "sensitive": sens},
+        "markers": {"ai": bool(RE_IA.search(texto_total)), "paywall": bool(RE_PAYWALL.search(texto_total)),
+                   "error": status >= 400 or (pal_mc < 150 and bool(RE_ERRO.search(texto_total))),
                    "bot": pal_total < 120 and bool(RE_BOT.search(texto_total)),
-                   "isca_titulo": bool(RE_ISCA.search(titulo or "")) or bool(titulo and titulo.isupper() and len(titulo) > 20),
-                   "comentarios": bool(re.search(r"(comentários|comments|avaliações de clientes|depoimentos)", texto_total, re.I))},
-        "titulo_cobertura": cobertura,
-        "ymyl_por_mil": ymyl_d,
-        "js_dependente": pal_total < 80 and len(soup.find_all("script")) > 5,
+                   "clickbait_title": bool(RE_ISCA.search(titulo or "")) or bool(titulo and titulo.isupper() and len(titulo) > 20),
+                   "comments": bool(re.search(r"(comentários|comments|avaliações de clientes|depoimentos)", texto_total, re.I))},
+        "title_coverage": cobertura,
+        "ymyl_per_thousand": ymyl_d,
+        "js_dependent": pal_total < 80 and len(soup.find_all("script")) > 5,
     }
     ficha_mc, cortado = enxugar(bl, teto)
-    fatos["mc_cortado"] = cortado
+    fatos["mc_truncated"] = cortado
     return fatos, bl, ficha_mc, afirmacoes(bl, n_afirm)

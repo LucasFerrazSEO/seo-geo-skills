@@ -1,44 +1,44 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-jsonld-graph-check — valida a integridade de um `@graph` de JSON-LD: `@id`
-ausente ou duplicado, referência que aponta para um nó que não existe no
-grafo, e nó isolado (sem nenhuma ligação de entrada ou saída com o resto do
-grafo). Também confere a paridade estrutural mínima de `FAQPage`.
+jsonld-graph-check: validates the integrity of a JSON-LD `@graph`: missing or
+duplicated `@id`, a reference to a node that does not exist in the graph, and
+orphan nodes (no incoming or outgoing link with the rest of the graph). It
+also checks the minimum structural parity of `FAQPage`.
 
-O QUE FAZ
-    Lê um ou mais arquivos HTML (extrai os blocos
-    `<script type="application/ld+json">`) ou arquivos `.json` com o
-    JSON-LD direto, e roda quatro checagens sobre cada `@graph` encontrado:
+WHAT IT DOES
+    Reads one or more HTML files (extracts the
+    `<script type="application/ld+json">` blocks) or `.json` files with the
+    JSON-LD itself, and runs five checks on each `@graph` found:
 
-    1. todo nó tem `@id`;
-    2. nenhum `@id` se repete dentro do mesmo grafo;
-    3. toda referência pura (`{"@id": "..."}`) aponta para um nó existente
-       no grafo, ou para um domínio externo explicitamente permitido;
-    4. nó sem nenhuma referência de entrada nem de saída fica marcado como
-       possivelmente isolado (não é erro automático — pode ser proposital);
-    5. se houver `FAQPage`, confere que `hasPart` ou `mainEntity` apontam
-       para nós `Question` existentes no grafo.
+    1. every node has an `@id`;
+    2. no `@id` is repeated inside the same graph;
+    3. every pure reference (`{"@id": "..."}`) points to a node that exists
+       in the graph, or to an explicitly allowed external domain;
+    4. a node with no incoming and no outgoing reference is flagged as a
+       possible orphan (not an automatic error, it may be intentional);
+    5. if there is a `FAQPage`, `hasPart` or `mainEntity` must point to
+       `Question` nodes that exist in the graph.
 
-    Um `@graph` fragmentado (nós soltos sem ligação com a entidade principal
-    da página) costuma aparecer no Rich Results Test do Google como cards
-    desconectados — este script pega esse problema antes do deploy.
+    A fragmented `@graph` (loose nodes not connected to the main entity of
+    the page) often shows up in the Google Rich Results Test as disconnected
+    cards. This script catches the problem before deploy.
 
-USO
-    python jsonld_graph_check.py pagina1.html pagina2.html
+USAGE
+    python jsonld_graph_check.py page1.html page2.html
     python jsonld_graph_check.py schema.json
-    python jsonld_graph_check.py *.html --permitir-externo https://schema.org --permitir-externo https://doi.org
+    python jsonld_graph_check.py *.html --allow-external https://example.org --allow-external https://example.net
 
-LIMITAÇÕES
-    Valida estrutura e integridade referencial, não valida contra as regras
-    de rich results de um tipo específico (`Product`, `Article`...) nem
-    contra o vocabulário oficial do schema.org — para isso, use o Rich
-    Results Test do Google depois. Um "nó isolado" é um aviso, não um erro:
-    algumas entidades (`DefinedTerm`, glossário externo) são legitimamente
-    autocontidas.
+LIMITATIONS
+    Validates structure and referential integrity. It does not validate the
+    rich result rules of a specific type (`Product`, `Article`...) or the
+    official schema.org vocabulary. For that, use the Google Rich Results
+    Test afterwards. An "orphan node" is a warning, not an error: some
+    entities (`DefinedTerm`, external glossary) are legitimately
+    self-contained.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependencies, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -103,10 +103,10 @@ def checa_grafo(grafo: list[dict], rotulo: str, externos_ok: tuple[str, ...],
         tipo = no.get("@type", "?")
         oid = no.get("@id")
         if not oid:
-            relatorio.erro(f"[{rotulo}] nó sem @id (tipo {tipo})")
+            relatorio.erro(f"[{rotulo}] node without @id (type {tipo})")
             continue
         if oid in ids:
-            relatorio.erro(f"[{rotulo}] @id repetido: {oid}")
+            relatorio.erro(f"[{rotulo}] duplicated @id: {oid}")
             continue
         ids[oid] = no
 
@@ -117,9 +117,9 @@ def checa_grafo(grafo: list[dict], rotulo: str, externos_ok: tuple[str, ...],
             continue
         if any(ref.startswith(prefixo) for prefixo in externos_ok):
             continue
-        relatorio.erro(f"[{rotulo}] referência solta (aponta para nó inexistente): {ref}")
+        relatorio.erro(f"[{rotulo}] dangling reference (points to a node that does not exist): {ref}")
 
-    # nós de entrada/saída para checar isolamento
+    # incoming/outgoing nodes, to check for orphans
     referenciados_por_outros: set[str] = set()
     for oid, no in ids.items():
         refs_deste_no: set[str] = set()
@@ -136,7 +136,7 @@ def checa_grafo(grafo: list[dict], rotulo: str, externos_ok: tuple[str, ...],
         tem_saida = bool(refs_deste_no & set(ids))
         tem_entrada = oid in referenciados_por_outros
         if not tem_saida and not tem_entrada:
-            relatorio.aviso(f"[{rotulo}] nó possivelmente isolado: {oid} (tipo {no.get('@type', '?')})")
+            relatorio.aviso(f"[{rotulo}] possible orphan node: {oid} (type {no.get('@type', '?')})")
 
     for oid, no in ids.items():
         if no.get("@type") != "FAQPage":
@@ -149,27 +149,27 @@ def checa_grafo(grafo: list[dict], rotulo: str, externos_ok: tuple[str, ...],
             if isinstance(p, dict) and "@id" in p:
                 alvos.append(p["@id"])
         if not alvos:
-            relatorio.aviso(f"[{rotulo}] FAQPage {oid} sem hasPart/mainEntity apontando perguntas")
+            relatorio.aviso(f"[{rotulo}] FAQPage {oid} has no hasPart/mainEntity pointing to questions")
             continue
         for alvo in alvos:
             alvo_no = ids.get(alvo)
             if alvo_no is None:
-                relatorio.erro(f"[{rotulo}] FAQPage {oid} aponta pergunta inexistente: {alvo}")
+                relatorio.erro(f"[{rotulo}] FAQPage {oid} points to a question that does not exist: {alvo}")
             elif alvo_no.get("@type") != "Question":
-                relatorio.aviso(f"[{rotulo}] FAQPage {oid} aponta nó que não é Question: {alvo}")
+                relatorio.aviso(f"[{rotulo}] FAQPage {oid} points to a node that is not a Question: {alvo}")
 
     if not any(rotulo in e for e in relatorio.erros):
-        print(f"  ok  {rotulo}: {len(ids)} nó(s), {len(referencias)} referência(s)")
+        print(f"  ok  {rotulo}: {len(ids)} node(s), {len(referencias)} reference(s)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Valida a integridade de um @graph de JSON-LD (HTML ou JSON)."
+        description="Validates the integrity of a JSON-LD @graph (HTML or JSON)."
     )
-    ap.add_argument("arquivos", nargs="+", help="arquivo(s) .html ou .json")
-    ap.add_argument("--permitir-externo", action="append", default=[],
-                     help="prefixo de URL externa aceito como referência válida "
-                          "(ex.: https://schema.org). Pode repetir.")
+    ap.add_argument("arquivos", nargs="+", metavar="files", help=".html or .json file(s)")
+    ap.add_argument("--allow-external", "--permitir-externo", dest="permitir_externo", metavar="PREFIX", action="append", default=[],
+                     help="external URL prefix accepted as a valid reference "
+                          "(e.g. https://schema.org). Can be repeated.")
     args = ap.parse_args()
 
     externos_padrao = ("https://schema.org", "http://schema.org", "https://doi.org")
@@ -183,17 +183,17 @@ def main() -> None:
             with open(caminho, encoding="utf-8") as fh:
                 conteudo = fh.read()
         except OSError as exc:
-            relatorio.erro(f"não consegui ler {caminho}: {exc}")
+            relatorio.erro(f"could not read {caminho}: {exc}")
             continue
 
         try:
             docs = extrai_blocos(conteudo, eh_json)
         except json.JSONDecodeError as exc:
-            relatorio.erro(f"{caminho}: JSON inválido ({exc})")
+            relatorio.erro(f"{caminho}: invalid JSON ({exc})")
             continue
 
         if not docs:
-            relatorio.aviso(f"{caminho}: nenhum bloco JSON-LD encontrado")
+            relatorio.aviso(f"{caminho}: no JSON-LD block found")
             continue
 
         for i, doc in enumerate(docs):
@@ -201,12 +201,12 @@ def main() -> None:
             checa_grafo(para_grafo(doc), rotulo, externos_ok, relatorio)
             total_grafos += 1
 
-    print(f"\n=== jsonld-graph-check: {total_grafos} grafo(s) em {len(args.arquivos)} arquivo(s) ===")
-    print(f"ERROS {len(relatorio.erros)} | AVISOS {len(relatorio.avisos)}\n")
+    print(f"\n=== jsonld-graph-check: {total_grafos} graph(s) in {len(args.arquivos)} file(s) ===")
+    print(f"ERRORS {len(relatorio.erros)} | WARNINGS {len(relatorio.avisos)}\n")
     for e in relatorio.erros:
-        print("  ERRO  " + e)
+        print("  ERROR   " + e)
     for a in relatorio.avisos:
-        print("  AVISO " + a)
+        print("  WARNING " + a)
 
     sys.exit(1 if relatorio.erros else 0)
 

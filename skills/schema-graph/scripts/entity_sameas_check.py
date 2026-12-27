@@ -1,53 +1,56 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-entity-sameas-check — auditoria do sameAs das entidades (Organization e Person)
-declaradas em JSON-LD, com conferência cruzada no Wikidata.
+entity-sameas-check: audits the sameAs of the entities (Organization and
+Person) declared in JSON-LD, with a cross-check on Wikidata.
 
-O QUE FAZ
-    Recebe uma ou mais URLs (ou arquivos HTML locais), extrai todos os blocos
-    <script type="application/ld+json"> (inclusive @graph e arrays) e encontra
-    os nós de organização (Organization, LocalBusiness, ProfessionalService,
-    Corporation e subtipos comuns) e de pessoa (Person). Para cada nó:
+WHAT IT DOES
+    Takes one or more URLs (or local HTML files), extracts every
+    <script type="application/ld+json"> block (including @graph and arrays)
+    and finds the organization nodes (Organization, LocalBusiness,
+    ProfessionalService, Corporation and common subtypes) and person nodes
+    (Person). For each node:
 
-    - lista o sameAs e aponta URL duplicada, http em vez de https, URL com
-      parâmetro de rastreio (utm_, fbclid, gclid...) e URL malformada;
-    - confere se cada URL do sameAs responde (HEAD, com GET de reserva; segue
-      redirecionamento) e classifica: OK, redireciona, não verificável por bot
-      (999/401/403/429 persistente, típico de LinkedIn, Instagram, Facebook e
-      X), erro 4xx, erro 5xx, timeout, sem conexão;
-    - para sameAs do Wikidata (wikidata.org/wiki/Q...), consulta a API pública
-      (wbgetentities) e confere: se o item existe, foi apagado ou redirecionado;
-      se o rótulo (pt/en) ou um apelido bate com o name do nó (normalizado);
-      se a P856 (site oficial) aponta para o domínio do site; e quais outros
-      perfis do sameAs o item lista nas propriedades de identificador externo
-      (reciprocidade parcial, por um mapa pequeno domínio -> propriedade);
-    - com várias URLs, confere a consistência entre páginas: o mesmo @id com
-      name ou url diferente, e o mesmo name publicado com @id diferente.
+    - lists the sameAs and flags duplicated URLs, http instead of https, URLs
+      with a tracking parameter (utm_, fbclid, gclid...) and malformed URLs;
+    - checks whether each sameAs URL responds (HEAD, with GET as fallback;
+      follows redirects) and classifies it: OK, redirects, not verifiable by
+      bot (999/401/403/persistent 429, typical of LinkedIn, Instagram,
+      Facebook and X), 4xx error, 5xx error, timeout, no connection;
+    - for a Wikidata sameAs (wikidata.org/wiki/Q...), queries the public API
+      (wbgetentities) and checks: whether the item exists, was deleted or
+      redirected; whether the label (pt/en) or an alias matches the name of
+      the node (normalized); whether P856 (official website) points to the
+      site domain; and which other sameAs profiles the item lists in its
+      external identifier properties (partial reciprocity, using a small
+      domain -> property map);
+    - with several URLs, checks consistency between pages: the same @id with
+      a different name or url, and the same name published with a different
+      @id.
 
-MÉTODO
-    Nasceu da manutenção da entidade (Organization e Person) de
-    lucasferrazseo.com e lucasferraz.com, inclusive do caso real de um item de
-    Wikidata apagado que continuava listado no sameAs sem ninguém perceber.
-    Generalizado para uso público, sem regra específica de site ou CMS.
+METHOD
+    Born from maintaining the entity (Organization and Person) of
+    lucasferrazseo.com and lucasferraz.com, including a real case of a deleted
+    Wikidata item that stayed listed in sameAs without anyone noticing.
+    Generalized for public use, with no site-specific or CMS-specific rule.
 
-USO
+USAGE
     python entity_sameas_check.py https://example.com/
-    python entity_sameas_check.py pagina.html
-    python entity_sameas_check.py --urls https://example.com/ https://example.com/sobre/
-    python entity_sameas_check.py https://example.com/ --json relatorio.json
-    python entity_sameas_check.py pagina.html --offline      # só checagens estruturais
-    python entity_sameas_check.py https://example.com/ --strict   # saída 1 se houver ATENÇÃO/FAIL
+    python entity_sameas_check.py page.html
+    python entity_sameas_check.py --urls https://example.com/ https://example.com/about/
+    python entity_sameas_check.py https://example.com/ --json report.json
+    python entity_sameas_check.py page.html --offline      # structural checks only
+    python entity_sameas_check.py https://example.com/ --strict   # exit code 1 on any WARNING/FAIL
 
-LIMITAÇÕES
-    Não executa JavaScript: JSON-LD injetado no navegador não aparece. Perfis
-    de rede social costumam bloquear robôs, então "não verificável" não é erro,
-    é pedido de conferência manual. A reciprocidade no Wikidata é parcial:
-    cobre só as propriedades do mapa interno. Nada aqui garante Painel de
-    Conhecimento, posição no Google ou citação por IA.
+LIMITATIONS
+    Does not run JavaScript: JSON-LD injected in the browser is not seen.
+    Social profiles often block bots, so "not verifiable" is not an error, it
+    is a request for a manual check. Wikidata reciprocity is partial: it only
+    covers the properties in the internal map. Nothing here guarantees a
+    Knowledge Panel, a Google position or a citation by AI.
 
-Autor: Lucas Ferraz (lucasferraz.com). Dependência: requests (ver requirements.txt).
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). Dependency: requests (see requirements.txt).
+License: MIT.
 """
 from __future__ import annotations
 
@@ -63,7 +66,7 @@ from urllib.parse import parse_qsl, urlparse
 try:
     import requests
 except ImportError:  # pragma: no cover
-    print("Falta a biblioteca requests. Rode: pip install -r requirements.txt", file=sys.stderr)
+    print("The requests library is missing. Run: pip install -r requirements.txt", file=sys.stderr)
     sys.exit(2)
 
 NOME = "entity-sameas-check"
@@ -89,25 +92,25 @@ PARAMS_RASTREIO = re.compile(
     re.I,
 )
 
-# Domínios que costumam recusar robôs: 401/403/429/999 viram "não verificável".
+# Domains that often refuse bots: 401/403/429/999 become "not verifiable".
 BLOQUEIAM_BOT = (
     "linkedin.com", "instagram.com", "facebook.com", "fb.com", "x.com",
     "twitter.com", "tiktok.com", "threads.net", "pinterest.com", "medium.com",
 )
 
-# Mapa pequeno domínio -> propriedade de identificador externo no Wikidata.
+# Small map: domain -> external identifier property on Wikidata.
 PROP_NOMES = {
-    "P2002": "X/Twitter", "P2013": "Facebook", "P4264": "LinkedIn (empresa)",
-    "P6634": "LinkedIn (pessoa)", "P2003": "Instagram", "P2397": "YouTube (canal)",
-    "P11245": "YouTube (handle)", "P2037": "GitHub", "P856": "site oficial",
+    "P2002": "X/Twitter", "P2013": "Facebook", "P4264": "LinkedIn (company)",
+    "P6634": "LinkedIn (person)", "P2003": "Instagram", "P2397": "YouTube (channel)",
+    "P11245": "YouTube (handle)", "P2037": "GitHub", "P856": "official website",
 }
 
-ORDEM_NIVEL = {"OK": 0, "INFO": 1, "ATENÇÃO": 2, "FAIL": 3}
+ORDEM_NIVEL = {"OK": 0, "INFO": 1, "WARNING": 2, "FAIL": 3}
 
 
-# --------------------------------------------------------------------------- rede
+# --------------------------------------------------------------------------- network
 class Rede:
-    """Sessão HTTP educada: User-Agent identificável, intervalo e 429 tratado."""
+    """Polite HTTP session: identifiable User-Agent, delay and 429 handling."""
 
     def __init__(self, delay: float, timeout: float, offline: bool = False):
         self.delay = max(0.0, delay)
@@ -139,7 +142,7 @@ class Rede:
         return resp
 
 
-# ------------------------------------------------------------------- utilidades
+# ------------------------------------------------------------------- utilities
 def normaliza_nome(texto: str) -> str:
     texto = unicodedata.normalize("NFKD", str(texto))
     texto = "".join(c for c in texto if not unicodedata.combining(c)).casefold()
@@ -159,7 +162,7 @@ def mesmo_dominio(a: str, b: str) -> bool:
 
 
 def chave_url(url: str) -> str:
-    """Forma comparável de uma URL (esquema e barra final ignorados)."""
+    """Comparable form of a URL (scheme and trailing slash ignored)."""
     p = urlparse(url.strip())
     return f"{host_base(url)}{p.path.rstrip('/')}".casefold() + (f"?{p.query}" if p.query else "")
 
@@ -190,7 +193,7 @@ def dominio_bloqueia(url: str) -> bool:
     return any(mesmo_dominio(host_base(url), d) for d in BLOQUEIAM_BOT)
 
 
-# ------------------------------------------------------------- leitura JSON-LD
+# ------------------------------------------------------------- JSON-LD reading
 RE_SCRIPT = re.compile(
     r"<script\b[^>]*type\s*=\s*[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>",
     re.I | re.S,
@@ -208,7 +211,7 @@ def extrai_blocos(html: str) -> tuple[list, list[str]]:
         try:
             blocos.append(json.loads(bruto))
         except json.JSONDecodeError as exc:
-            erros.append(f"bloco JSON-LD {i} inválido: {exc.msg} (linha {exc.lineno})")
+            erros.append(f"invalid JSON-LD block {i}: {exc.msg} (line {exc.lineno})")
     return blocos, erros
 
 
@@ -230,62 +233,62 @@ def classe_do_no(tipos: list[str]) -> str:
 
 
 def carrega_fonte(fonte: str, rede: Rede) -> tuple[str, str, str]:
-    """Devolve (html, url_final, erro)."""
+    """Returns (html, final_url, error)."""
     if os.path.isfile(fonte):
         with open(fonte, encoding="utf-8", errors="replace") as fh:
             return fh.read(), "", ""
     if not fonte.lower().startswith(("http://", "https://")):
-        return "", "", "não é arquivo existente nem URL http(s)"
+        return "", "", "not an existing file nor an http(s) URL"
     if rede.offline:
-        return "", "", "modo --offline não busca URL"
+        return "", "", "--offline mode does not fetch URLs"
     try:
         resp = rede.pede("GET", fonte, allow_redirects=True)
     except requests.RequestException as exc:
-        return "", "", f"falha ao buscar: {exc.__class__.__name__}"
+        return "", "", f"fetch failed: {exc.__class__.__name__}"
     if resp.status_code >= 400:
         return "", resp.url, f"HTTP {resp.status_code}"
     return resp.text, resp.url, ""
 
 
-# ------------------------------------------------------------- checagem de URL
+# ------------------------------------------------------------- URL check
 def checa_url(url: str, rede: Rede, cache: dict) -> dict:
     if url in cache:
         return cache[url]
-    res = {"url": url, "status": None, "url_final": url, "classe": "", "nivel": "OK", "detalhe": ""}
+    res = {"url": url, "status": None, "final_url": url, "class": "", "severity": "OK", "detail": ""}
     try:
         resp = rede.pede("HEAD", url, allow_redirects=True)
         if resp.status_code in (400, 403, 404, 405, 501) or resp.status_code >= 500:
             resp = rede.pede("GET", url, allow_redirects=True, stream=True)
             resp.close()
         res["status"] = resp.status_code
-        res["url_final"] = resp.url
+        res["final_url"] = resp.url
         primeiro = resp.history[0].status_code if resp.history else None
         cod = resp.status_code
         if cod == 999 or (cod in (401, 403, 429) and dominio_bloqueia(url)):
-            res.update(classe="não verificável por bot", nivel="INFO",
-                       detalhe=f"HTTP {cod}: o site recusa robôs; conferir no navegador")
+            res.update({"class": "not verifiable by bot", "severity": "INFO",
+                        "detail": f"HTTP {cod}: the site refuses bots; check in a browser"})
         elif cod in (401, 403):
-            res.update(classe="não verificável por bot", nivel="INFO",
-                       detalhe=f"HTTP {cod}: acesso negado ao robô; conferir no navegador")
+            res.update({"class": "not verifiable by bot", "severity": "INFO",
+                        "detail": f"HTTP {cod}: access denied to the bot; check in a browser"})
         elif cod == 429:
-            res.update(classe="limite de requisições", nivel="INFO",
-                       detalhe="HTTP 429 mesmo depois de esperar; conferir mais tarde")
+            res.update({"class": "rate limited", "severity": "INFO",
+                        "detail": "HTTP 429 even after waiting; check later"})
         elif 200 <= cod < 300:
             if resp.history and chave_url(resp.url) != chave_url(url):
-                res.update(classe="redireciona", nivel="INFO",
-                           detalhe=f"{primeiro} -> {resp.url} (considerar usar a URL final)")
+                res.update({"class": "redirects", "severity": "INFO",
+                            "detail": f"{primeiro} -> {resp.url} (consider using the final URL)"})
             else:
-                res.update(classe="OK", nivel="OK", detalhe=f"HTTP {cod}")
+                res.update({"class": "OK", "severity": "OK", "detail": f"HTTP {cod}"})
         elif 300 <= cod < 400:
-            res.update(classe="redireciona", nivel="ATENÇÃO", detalhe=f"HTTP {cod} sem destino final")
+            res.update({"class": "redirects", "severity": "WARNING", "detail": f"HTTP {cod} with no final destination"})
         elif 400 <= cod < 500:
-            res.update(classe="erro 4xx", nivel="FAIL", detalhe=f"HTTP {cod}: perfil ausente ou removido")
+            res.update({"class": "4xx error", "severity": "FAIL", "detail": f"HTTP {cod}: profile missing or removed"})
         else:
-            res.update(classe="erro 5xx", nivel="ATENÇÃO", detalhe=f"HTTP {cod}: erro do servidor, repetir depois")
+            res.update({"class": "5xx error", "severity": "WARNING", "detail": f"HTTP {cod}: server error, try again later"})
     except requests.Timeout:
-        res.update(classe="timeout", nivel="ATENÇÃO", detalhe=f"sem resposta em {rede.timeout:g} s")
+        res.update({"class": "timeout", "severity": "WARNING", "detail": f"no response in {rede.timeout:g} s"})
     except requests.RequestException as exc:
-        res.update(classe="sem conexão", nivel="FAIL", detalhe=exc.__class__.__name__)
+        res.update({"class": "no connection", "severity": "FAIL", "detail": exc.__class__.__name__})
     cache[url] = res
     return res
 
@@ -300,7 +303,7 @@ def qid_de(url: str) -> str:
 
 
 def identificador_do_perfil(url: str) -> tuple[str, str]:
-    """(propriedade, identificador) de um perfil pelo mapa domínio -> propriedade."""
+    """(property, identifier) of a profile, using the domain -> property map."""
     p = urlparse(url)
     host = host_base(url)
     seg = [s for s in p.path.split("/") if s]
@@ -339,7 +342,7 @@ def valores_claim(entidade: dict, prop: str) -> list[str]:
 
 
 def busca_wikidata(qids: list[str], rede: Rede) -> tuple[dict, str]:
-    """Devolve ({qid_pedido: entidade ou {"missing": True}}, erro)."""
+    """Returns ({requested_qid: entity or {"missing": True}}, error)."""
     saida: dict = {}
     for i in range(0, len(qids), 50):
         lote = qids[i:i + 50]
@@ -350,9 +353,9 @@ def busca_wikidata(qids: list[str], rede: Rede) -> tuple[dict, str]:
             })
             dados = resp.json()
         except (requests.RequestException, ValueError) as exc:
-            return saida, f"API do Wikidata indisponível ({exc.__class__.__name__})"
+            return saida, f"Wikidata API unavailable ({exc.__class__.__name__})"
         if "error" in dados:
-            # Um id inexistente derruba o lote inteiro: consulta um a um.
+            # One missing id breaks the whole batch: query one by one.
             if len(lote) > 1:
                 for q in lote:
                     parcial, erro = busca_wikidata([q], rede)
@@ -381,33 +384,33 @@ def busca_wikidata(qids: list[str], rede: Rede) -> tuple[dict, str]:
 def avalia_wikidata(qid: str, ent: dict, nomes: set[str], dominio_site: str, same_as: list[str]) -> list[tuple[str, str]]:
     achados: list[tuple[str, str]] = []
     if ent.get("missing"):
-        achados.append(("FAIL", f"Wikidata {qid}: item não existe (apagado ou id errado); remover do sameAs"))
+        achados.append(("FAIL", f"Wikidata {qid}: the item does not exist (deleted or wrong id); remove it from sameAs"))
         return achados
     id_real = ent.get("id", qid)
     if id_real != qid:
-        achados.append(("ATENÇÃO", f"Wikidata {qid}: redirecionado para {id_real} (item fundido); atualizar o sameAs"))
+        achados.append(("WARNING", f"Wikidata {qid}: redirected to {id_real} (merged item); update the sameAs"))
     rotulos = {lang: v.get("value", "") for lang, v in ent.get("labels", {}).items()}
     apelidos = [a.get("value", "") for lista in ent.get("aliases", {}).values() for a in lista]
     nomes_norm = {normaliza_nome(n) for n in nomes if n}
     rot_norm = {normaliza_nome(v) for v in rotulos.values() if v}
     ali_norm = {normaliza_nome(v) for v in apelidos if v}
-    exibe = " / ".join(f"{k}: {v}" for k, v in rotulos.items()) or "sem rótulo pt/en"
+    exibe = " / ".join(f"{k}: {v}" for k, v in rotulos.items()) or "no pt/en label"
     if not nomes_norm:
-        achados.append(("INFO", f"Wikidata {id_real}: nó sem name para comparar ({exibe})"))
+        achados.append(("INFO", f"Wikidata {id_real}: node has no name to compare ({exibe})"))
     elif nomes_norm & rot_norm:
-        achados.append(("OK", f"Wikidata {id_real}: rótulo bate com o name ({exibe})"))
+        achados.append(("OK", f"Wikidata {id_real}: label matches the name ({exibe})"))
     elif nomes_norm & ali_norm:
-        achados.append(("INFO", f"Wikidata {id_real}: name bate só com um apelido, não com o rótulo ({exibe})"))
+        achados.append(("INFO", f"Wikidata {id_real}: name matches only an alias, not the label ({exibe})"))
     else:
-        achados.append(("ATENÇÃO", f"Wikidata {id_real}: rótulo ({exibe}) não bate com o name do nó"))
+        achados.append(("WARNING", f"Wikidata {id_real}: label ({exibe}) does not match the name of the node"))
     sites = valores_claim(ent, "P856")
     if not sites:
-        achados.append(("ATENÇÃO", f"Wikidata {id_real}: sem P856 (site oficial)"))
+        achados.append(("WARNING", f"Wikidata {id_real}: no P856 (official website)"))
     elif dominio_site and any(mesmo_dominio(host_base(s), dominio_site) for s in sites):
-        achados.append(("OK", f"Wikidata {id_real}: P856 aponta para {dominio_site}"))
+        achados.append(("OK", f"Wikidata {id_real}: P856 points to {dominio_site}"))
     elif dominio_site:
-        achados.append(("ATENÇÃO", f"Wikidata {id_real}: P856 = {', '.join(sites)}, não é {dominio_site}"))
-    # Reciprocidade parcial pelo mapa domínio -> propriedade.
+        achados.append(("WARNING", f"Wikidata {id_real}: P856 = {', '.join(sites)}, not {dominio_site}"))
+    # Partial reciprocity, using the domain -> property map.
     listados, faltam = [], []
     for u in same_as:
         prop, ident = identificador_do_perfil(u)
@@ -417,28 +420,28 @@ def avalia_wikidata(qid: str, ent: dict, nomes: set[str], dominio_site: str, sam
         (listados if ident.casefold() in valores else faltam).append(f"{PROP_NOMES[prop]} ({prop})")
     if listados or faltam:
         total = len(listados) + len(faltam)
-        msg = f"Wikidata {id_real}: lista {len(listados)} de {total} perfil(is) do sameAs"
+        msg = f"Wikidata {id_real}: lists {len(listados)} of {total} sameAs profile(s)"
         if faltam:
-            msg += f"; ausentes: {', '.join(faltam)}"
+            msg += f"; missing: {', '.join(faltam)}"
         achados.append(("OK" if not faltam else "INFO", msg))
     return achados
 
 
-# ------------------------------------------------------------------ principal
+# ------------------------------------------------------------------ main
 def audita(fontes: list[str], rede: Rede, max_urls: int, sem_wikidata: bool, todos: bool = False) -> dict:
     paginas, entidades = [], {}
     ordem: list[str] = []
     for fonte in fontes:
         html, url_final, erro = carrega_fonte(fonte, rede)
-        pag = {"fonte": fonte, "url_final": url_final, "erro": erro, "blocos": 0, "erros_jsonld": [], "nos": 0}
+        pag = {"source": fonte, "final_url": url_final, "error": erro, "blocks": 0, "jsonld_errors": [], "nodes": 0}
         paginas.append(pag)
         if erro:
             continue
         blocos, erros = extrai_blocos(html)
-        pag.update(blocos=len(blocos), erros_jsonld=erros)
+        pag.update(blocks=len(blocos), jsonld_errors=erros)
         nos: list = []
         percorre(blocos, nos)
-        pag["nos"] = len(nos)
+        pag["nodes"] = len(nos)
         base_pagina = url_final or fonte
         for i, no in enumerate(nos):
             tipos = tipos_do_no(no)
@@ -485,44 +488,44 @@ def audita(fontes: list[str], rede: Rede, max_urls: int, sem_wikidata: bool, tod
         achados: list[tuple[str, str]] = []
         ent["secundario"] = not ent["id"] and not todos
         if ent["secundario"]:
-            # Nó sem @id (autor de avaliação, veículo citado...): fora do relatório padrão.
+            # Node without @id (review author, cited publisher...): left out of the default report.
             ent["itens_same_as"], ent["achados"] = [], []
             continue
         if not ent["id"]:
-            achados.append(("INFO", "nó sem @id: outras páginas e o grafo não conseguem referenciar esta entidade"))
+            achados.append(("INFO", "node without @id: other pages and the graph cannot reference this entity"))
         if not ent["nomes"]:
-            achados.append(("ATENÇÃO", "nó sem name"))
+            achados.append(("WARNING", "node without name"))
         if len(ent["nomes"]) > 1:
-            detalhe = "; ".join(f'"{n}" em {len(p)} página(s)' for n, p in ent["nomes"].items())
-            achados.append(("ATENÇÃO", f"mesmo @id com name diferente: {detalhe}"))
+            detalhe = "; ".join(f'"{n}" on {len(p)} page(s)' for n, p in ent["nomes"].items())
+            achados.append(("WARNING", f"same @id with a different name: {detalhe}"))
         if len({chave_url(u) for u in ent["urls"]}) > 1:
-            achados.append(("ATENÇÃO", f"mesmo @id com url diferente: {', '.join(ent['urls'])}"))
+            achados.append(("WARNING", f"same @id with a different url: {', '.join(ent['urls'])}"))
         if not ent["same_as"]:
-            achados.append(("INFO", "sem sameAs"))
+            achados.append(("INFO", "no sameAs"))
         for pagina, lista in ent["ocorrencias_same_as"]:
             vistos: dict = {}
             for s in lista:
                 vistos.setdefault(chave_url(s), []).append(s)
             for iguais in vistos.values():
                 if len(iguais) > 1:
-                    achados.append(("ATENÇÃO", f"sameAs duplicado ({len(iguais)}x): {iguais[0]}"))
+                    achados.append(("WARNING", f"duplicated sameAs ({len(iguais)}x): {iguais[0]}"))
         dominio_site = host_base(next(iter(ent["urls"]), "") or (ent["paginas"][0] if ent["paginas"] else ""))
         itens = []
         for s in ent["same_as"]:
             p = urlparse(s)
-            item = {"url": s, "nivel": "OK", "detalhes": []}
+            item = {"url": s, "severity": "OK", "details": []}
             if p.scheme not in ("http", "https") or not p.netloc:
-                item["nivel"] = "FAIL"
-                item["detalhes"].append("URL malformada ou sem esquema http(s)")
+                item["severity"] = "FAIL"
+                item["details"].append("malformed URL or no http(s) scheme")
                 itens.append(item)
                 continue
             if p.scheme == "http":
-                item["nivel"] = "ATENÇÃO"
-                item["detalhes"].append("usa http em vez de https")
+                item["severity"] = "WARNING"
+                item["details"].append("uses http instead of https")
             rastreio = [k for k, _ in parse_qsl(p.query, keep_blank_values=True) if PARAMS_RASTREIO.match(k)]
             if rastreio:
-                item["nivel"] = "ATENÇÃO"
-                item["detalhes"].append(f"parâmetro de rastreio: {', '.join(rastreio)}")
+                item["severity"] = "WARNING"
+                item["details"].append(f"tracking parameter: {', '.join(rastreio)}")
             qid = qid_de(s)
             if qid:
                 item["wikidata"] = qid
@@ -530,23 +533,23 @@ def audita(fontes: list[str], rede: Rede, max_urls: int, sem_wikidata: bool, tod
                     for nivel, msg in avalia_wikidata(qid, wd[qid], set(ent["nomes"]) | ent.get("apelidos", set()),
                                                       dominio_site, ent["same_as"]):
                         achados.append((nivel, msg))
-                        if ORDEM_NIVEL[nivel] >= ORDEM_NIVEL["ATENÇÃO"]:
-                            item["nivel"] = max(item["nivel"], nivel, key=ORDEM_NIVEL.get)
+                        if ORDEM_NIVEL[nivel] >= ORDEM_NIVEL["WARNING"]:
+                            item["severity"] = max(item["severity"], nivel, key=ORDEM_NIVEL.get)
                 elif erro_wd:
                     achados.append(("INFO", f"Wikidata {qid}: {erro_wd}"))
             elif not rede.offline and checadas < max_urls:
                 checadas += s not in cache_http
                 r = checa_url(s, rede, cache_http)
                 item["http"] = r
-                item["detalhes"].append(f"{r['classe']}: {r['detalhe']}")
-                item["nivel"] = max(item["nivel"], r["nivel"], key=ORDEM_NIVEL.get)
+                item["details"].append(f"{r['class']}: {r['detail']}")
+                item["severity"] = max(item["severity"], r["severity"], key=ORDEM_NIVEL.get)
             elif not rede.offline:
-                item["detalhes"].append(f"não checada (limite --max-urls {max_urls})")
+                item["details"].append(f"not checked (--max-urls limit {max_urls})")
             itens.append(item)
         ent["itens_same_as"] = itens
         ent["achados"] = achados
 
-    # Consistência entre páginas: mesmo name com @id diferente.
+    # Consistency between pages: same name with a different @id.
     cruzados = []
     por_nome: dict = {}
     for chave in ordem:
@@ -557,14 +560,14 @@ def audita(fontes: list[str], rede: Rede, max_urls: int, sem_wikidata: bool, tod
             por_nome.setdefault((ent["classe"], normaliza_nome(n)), set()).add(ent["id"])
     for (classe, nome), ids in sorted(por_nome.items()):
         if len(ids) > 1 and nome:
-            cruzados.append(("ATENÇÃO", f'{classe} "{nome}" publicado com {len(ids)} @id diferentes: {", ".join(sorted(ids))}'))
+            cruzados.append(("WARNING", f'{classe} "{nome}" published with {len(ids)} different @id values: {", ".join(sorted(ids))}'))
 
     return {"paginas": paginas, "entidades": [entidades[c] for c in ordem], "cruzados": cruzados,
             "requisicoes": rede.requisicoes}
 
 
 def nivel_entidade(ent: dict) -> str:
-    niveis = [n for n, _ in ent["achados"]] + [i["nivel"] for i in ent["itens_same_as"]]
+    niveis = [n for n, _ in ent["achados"]] + [i["severity"] for i in ent["itens_same_as"]]
     return max(niveis, key=ORDEM_NIVEL.get) if niveis else "OK"
 
 
@@ -572,46 +575,46 @@ def imprime(res: dict) -> tuple[int, int]:
     aten = fail = 0
     print(f"=== {NOME} ===")
     for pag in res["paginas"]:
-        destino = f" -> {pag['url_final']}" if pag["url_final"] and pag["url_final"] != pag["fonte"] else ""
-        if pag["erro"]:
-            print(f"  FAIL     {pag['fonte']}{destino}: {pag['erro']}")
+        destino = f" -> {pag['final_url']}" if pag["final_url"] and pag["final_url"] != pag["source"] else ""
+        if pag["error"]:
+            print(f"  FAIL     {pag['source']}{destino}: {pag['error']}")
             fail += 1
             continue
-        print(f"  página   {pag['fonte']}{destino}: {pag['blocos']} bloco(s) JSON-LD, {pag['nos']} nó(s) de entidade")
-        for e in pag["erros_jsonld"]:
+        print(f"  page     {pag['source']}{destino}: {pag['blocks']} JSON-LD block(s), {pag['nodes']} entity node(s)")
+        for e in pag["jsonld_errors"]:
             print(f"  FAIL     {e}")
             fail += 1
     secundarios = [e for e in res["entidades"] if e.get("secundario")]
     for ent in res["entidades"]:
         if ent.get("secundario"):
             continue
-        nome = " / ".join(ent["nomes"]) or "(sem name)"
+        nome = " / ".join(ent["nomes"]) or "(no name)"
         print(f"\n[{'/'.join(ent['tipos'])}] {nome}")
-        print(f"  @id: {ent['id'] or '(sem @id)'}")
+        print(f"  @id: {ent['id'] or '(no @id)'}")
         if ent["urls"]:
             print(f"  url: {', '.join(ent['urls'])}")
-        print(f"  páginas: {len(ent['paginas'])} | sameAs: {len(ent['same_as'])}")
+        print(f"  pages: {len(ent['paginas'])} | sameAs: {len(ent['same_as'])}")
         for item in ent["itens_same_as"]:
-            det = "; ".join(item["detalhes"]) or ("Wikidata (ver abaixo)" if item.get("wikidata") else "estrutura OK")
-            print(f"  {item['nivel']:<8} {item['url']}  [{det}]")
-            if not item.get("wikidata"):  # achados do Wikidata já são contados abaixo
-                aten += item["nivel"] == "ATENÇÃO"
-                fail += item["nivel"] == "FAIL"
+            det = "; ".join(item["details"]) or ("Wikidata (see below)" if item.get("wikidata") else "structure OK")
+            print(f"  {item['severity']:<8} {item['url']}  [{det}]")
+            if not item.get("wikidata"):  # Wikidata findings are counted below
+                aten += item["severity"] == "WARNING"
+                fail += item["severity"] == "FAIL"
         for nivel, msg in ent["achados"]:
             print(f"  {nivel:<8} {msg}")
-            aten += nivel == "ATENÇÃO"
+            aten += nivel == "WARNING"
             fail += nivel == "FAIL"
     if res["cruzados"]:
-        print("\nConsistência entre páginas:")
+        print("\nConsistency between pages:")
         for nivel, msg in res["cruzados"]:
             print(f"  {nivel:<8} {msg}")
-            aten += nivel == "ATENÇÃO"
+            aten += nivel == "WARNING"
     if secundarios:
-        print(f"\n{len(secundarios)} nó(s) sem @id omitido(s) (autor de avaliação, veículo citado e afins); "
-              "use --todos para auditar também esses nós.")
+        print(f"\n{len(secundarios)} node(s) without @id omitted (review author, cited publisher and similar); "
+              "use --all to audit these nodes too.")
     total = len(res["entidades"]) - len(secundarios)
-    print(f"\nResumo: {total} entidade(s) auditada(s) | ATENÇÃO {aten} | FAIL {fail} | {res['requisicoes']} requisição(ões)")
-    print("(\"não verificável por bot\" pede conferência manual no navegador; não é erro.)")
+    print(f"\nSummary: {total} entity(ies) audited | WARNING {aten} | FAIL {fail} | {res['requisicoes']} request(s)")
+    print("(\"not verifiable by bot\" asks for a manual check in a browser; it is not an error.)")
     return aten, fail
 
 
@@ -621,44 +624,44 @@ def serializa(res: dict) -> dict:
         if e.get("secundario"):
             continue
         ents.append({
-            "id": e["id"], "tipos": e["tipos"], "classe": e["classe"], "nivel": nivel_entidade(e),
-            "nomes": e["nomes"], "urls": e["urls"], "paginas": e["paginas"],
+            "id": e["id"], "types": e["tipos"], "class": e["classe"], "severity": nivel_entidade(e),
+            "names": e["nomes"], "urls": e["urls"], "pages": e["paginas"],
             "same_as": e["itens_same_as"],
-            "achados": [{"nivel": n, "mensagem": m} for n, m in e["achados"]],
+            "findings": [{"severity": n, "message": m} for n, m in e["achados"]],
         })
-    return {"ferramenta": NOME, "gerado_em": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-            "paginas": res["paginas"], "entidades": ents,
-            "consistencia": [{"nivel": n, "mensagem": m} for n, m in res["cruzados"]],
-            "requisicoes": res["requisicoes"]}
+    return {"tool": NOME, "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "pages": res["paginas"], "entities": ents,
+            "consistency": [{"severity": n, "message": m} for n, m in res["cruzados"]],
+            "requests": res["requisicoes"]}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Audita o sameAs das entidades Organization e Person em JSON-LD, com conferência no Wikidata.")
-    ap.add_argument("fontes", nargs="*", help="URL(s) ou arquivo(s) HTML local(is)")
-    ap.add_argument("--urls", nargs="+", default=[], help="várias URLs para conferir consistência entre páginas")
-    ap.add_argument("--json", metavar="ARQUIVO", help="grava o relatório completo em JSON")
-    ap.add_argument("--strict", action="store_true", help="código de saída 1 se houver ATENÇÃO ou FAIL")
-    ap.add_argument("--offline", action="store_true", help="não acessa a rede (só arquivos locais e checagens estruturais)")
-    ap.add_argument("--todos", action="store_true", help="audita também os nós sem @id (omitidos por padrão)")
-    ap.add_argument("--sem-wikidata", action="store_true", help="não consulta a API do Wikidata")
-    ap.add_argument("--delay", type=float, default=1.0, help="intervalo entre requisições em segundos (padrão 1.0)")
-    ap.add_argument("--timeout", type=float, default=15.0, help="tempo limite por requisição em segundos (padrão 15)")
-    ap.add_argument("--max-urls", type=int, default=50, help="máximo de URLs do sameAs checadas por HTTP (padrão 50)")
+        description="Audits the sameAs of Organization and Person entities in JSON-LD, with a Wikidata cross-check.")
+    ap.add_argument("fontes", nargs="*", metavar="sources", help="URL(s) or local HTML file(s)")
+    ap.add_argument("--urls", nargs="+", default=[], help="several URLs, to check consistency between pages")
+    ap.add_argument("--json", metavar="FILE", help="writes the full report as JSON")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 if there is any WARNING or FAIL")
+    ap.add_argument("--offline", action="store_true", help="no network access (local files and structural checks only)")
+    ap.add_argument("--all", "--todos", dest="todos", action="store_true", help="also audits nodes without @id (omitted by default)")
+    ap.add_argument("--no-wikidata", "--sem-wikidata", dest="sem_wikidata", action="store_true", help="does not query the Wikidata API")
+    ap.add_argument("--delay", type=float, default=1.0, help="delay between requests in seconds (default 1.0)")
+    ap.add_argument("--timeout", type=float, default=15.0, help="timeout per request in seconds (default 15)")
+    ap.add_argument("--max-urls", type=int, default=50, help="maximum sameAs URLs checked over HTTP (default 50)")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     fontes = list(dict.fromkeys(args.fontes + args.urls))
     if not fontes:
-        ap.error("informe ao menos uma URL ou arquivo HTML")
+        ap.error("provide at least one URL or HTML file")
     rede = Rede(args.delay, args.timeout, args.offline)
     res = audita(fontes, rede, args.max_urls, args.sem_wikidata, args.todos)
     aten, fail = imprime(res)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(serializa(res), fh, ensure_ascii=False, indent=2, default=list)
-        print(f"JSON gravado em {args.json}")
+        print(f"JSON written to {args.json}")
     if args.strict and (aten or fail):
         sys.exit(1)
 

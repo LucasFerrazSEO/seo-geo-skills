@@ -320,10 +320,10 @@ refusal status and would count them as absences.
 - **Round log.** One row per brand per round, in
   [templates/rounds-template.csv](templates/rounds-template.csv). The first
   six columns (`data`, `ia`, `prompt`, `marca`, `mencionada`, `posicao`)
-  carry the same names and meaning as the fields of citation-round-logger,
+  carry the same meaning as the fields of citation-round-logger (in the script of this plugin, `date`, `assistant`, `prompt`, `brand`, `mentioned`, `position`),
   so every group of rows with the same `round_id` becomes one logger record
-  (one `--marca` and `--posicao` pair per row with `mencionada = true`, or
-  `--ausente` when no brand appeared). The other columns hold what this
+  (one `--brand` and `--position` pair per row with `mencionada = true`, or
+  `--absent` when no brand appeared). The other columns hold what this
   protocol adds.
 - **Raw answers.** Save the full text of every answer in a separate file
   named by `round_id`, and store the path in `response_file`. Classification

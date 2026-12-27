@@ -1,44 +1,42 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-page-to-ai-markdown — extrai o que sobra de uma página depois de remover
-menu, rodapé, formulário e outros elementos de interface, e mostra o
-resultado em markdown limpo: uma aproximação do que um crawler de busca com
-IA (GPTBot, ClaudeBot, PerplexityBot e afins) tem para ler quando o HTML
-inicial já vem renderizado no servidor.
+page-to-ai-markdown: extracts what is left of a page after removing menu,
+footer, form and other interface elements, and shows the result as clean
+markdown: an approximation of what an AI search crawler (GPTBot, ClaudeBot,
+PerplexityBot and similar) can read when the initial HTML is already rendered
+on the server.
 
-O QUE FAZ
-    Busca uma URL, remove script/style/nav/header/footer/form/aside e blocos
-    comuns de ruído (menu, cookie, sidebar, redes sociais, depoimento), e
-    converte o que sobra em markdown. Salva em arquivo com frontmatter
-    (título, meta description, contagem de palavras) ou imprime no terminal.
+WHAT IT DOES
+    Fetches a URL, removes script/style/nav/header/footer/form/aside and
+    common noise blocks (menu, cookie, sidebar, social networks,
+    testimonials), and converts the rest to markdown. Saves a file with
+    frontmatter (title, meta description, word count) or prints to the
+    terminal.
 
-    Não executa JavaScript. Se a página depende de renderização client-side
-    (SPA sem SSR), o resultado mostra exatamente esse problema: pouco ou
-    nenhum texto restante — o mesmo vazio que um crawler que não roda JS
-    também veria.
+    It does not run JavaScript. If the page depends on client-side rendering
+    (SPA with no SSR), the result shows exactly that problem: little or no
+    text left, the same void a crawler that does not run JS would see.
 
-MÉTODO
-    Generalização de um script de consulta usado internamente em
-    lucasferrazseo.com para poupar tokens ao ler páginas (o conteúdo vai
-    para arquivo, não para o contexto de uma sessão de IA). Aqui, sem
-    nenhuma regra específica de site: as classes/ids removidos são padrões
-    genéricos de interface (menu, cookie, sidebar, compartilhamento).
+METHOD
+    The removed classes/ids are generic interface patterns (menu, cookie,
+    sidebar, sharing), with no rule specific to any site. The content goes to
+    a file, not to the context of an AI session.
 
-USO
-    python page_to_ai_markdown.py https://exemplo.com/pagina/
-    python page_to_ai_markdown.py https://exemplo.com/pagina/ --out pagina.md
-    python page_to_ai_markdown.py https://exemplo.com/pagina/ --stdout
-    python page_to_ai_markdown.py https://exemplo.com/pagina/ --cache-bust
+USAGE
+    python page_to_ai_markdown.py https://example.com/page/
+    python page_to_ai_markdown.py https://example.com/page/ --out page.md
+    python page_to_ai_markdown.py https://example.com/page/ --stdout
+    python page_to_ai_markdown.py https://example.com/page/ --cache-bust
 
-LIMITAÇÕES
-    HTML puro, sem execução de JavaScript — de propósito, é o ponto da
-    ferramenta. Remoção de ruído é heurística (classes/ids comuns); página
-    fora do padrão pode sobrar lixo ou cortar conteúdo real.
+LIMITATIONS
+    Plain HTML with no JavaScript, on purpose: that is the point of the tool.
+    Noise removal is heuristic (common classes/ids); on an unusual page some
+    noise may stay or real content may be cut.
 
-Autor: Lucas Ferraz (lucasferraz.com).
-Dependências: requests, beautifulsoup4, markdownify (ver requirements.txt).
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com).
+Dependencies: requests, beautifulsoup4, markdownify (see requirements.txt).
+License: MIT.
 """
 from __future__ import annotations
 
@@ -55,7 +53,7 @@ try:
     from markdownify import markdownify as to_markdown
 except ImportError:
     print(
-        "Dependência faltando. Instale com:\n"
+        "Missing dependency. Install with:\n"
         "    pip install -r requirements.txt",
         file=sys.stderr,
     )
@@ -96,7 +94,7 @@ def slugifica(texto: str) -> str:
               ("ú", "u"), ("ç", "c")]
     for a, b in trocas:
         texto = texto.replace(a, b)
-    return re.sub(r"[^a-z0-9]+", "-", texto).strip("-") or "pagina"
+    return re.sub(r"[^a-z0-9]+", "-", texto).strip("-") or "page"
 
 
 def nome_arquivo(url: str) -> str:
@@ -139,38 +137,38 @@ def extrai(url: str, cache_bust: bool) -> tuple[str, str, str, int]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Extrai o que sobra de uma página depois de remover interface, em markdown limpo."
+        description="Extract what is left of a page after removing the interface, as clean markdown."
     )
-    ap.add_argument("url", help="URL da página")
-    ap.add_argument("--out", default="", help="arquivo de saída (padrão: nome derivado da URL)")
-    ap.add_argument("--stdout", action="store_true", help="imprime o markdown no terminal em vez de salvar")
-    ap.add_argument("--cache-bust", action="store_true", help="adiciona ?v=timestamp na URL antes de buscar")
+    ap.add_argument("url", help="page URL")
+    ap.add_argument("--out", default="", help="output file (default: name derived from the URL)")
+    ap.add_argument("--stdout", action="store_true", help="print the markdown to the terminal instead of saving it")
+    ap.add_argument("--cache-bust", action="store_true", help="add ?v=timestamp to the URL before fetching")
     args = ap.parse_args()
 
     try:
         md, titulo, descricao, palavras = extrai(args.url, args.cache_bust)
     except requests.RequestException as exc:
-        print(f"Falha ao buscar {args.url}: {exc}", file=sys.stderr)
+        print(f"Failed to fetch {args.url}: {exc}", file=sys.stderr)
         sys.exit(1)
 
     if args.stdout:
         print(md)
-        print(f"\n--- {palavras} palavra(s) restante(s) ---", file=sys.stderr)
+        print(f"\n--- {palavras} word(s) left ---", file=sys.stderr)
         return
 
     caminho = args.out or nome_arquivo(args.url)
     frontmatter = (
         "---\n"
         f"url: {args.url}\n"
-        f"titulo: {titulo!r}\n"
+        f"title: {titulo!r}\n"
         f"meta_description: {descricao!r}\n"
-        f"consultado_em: {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n"
-        f"palavras: {palavras}\n"
+        f"fetched_at: {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n"
+        f"words: {palavras}\n"
         "---\n\n"
     )
     with open(caminho, "w", encoding="utf-8") as fh:
         fh.write(frontmatter + md)
-    print(f"{caminho} | {titulo} | {palavras} palavras restantes")
+    print(f"{caminho} | {titulo} | {palavras} words left")
 
 
 if __name__ == "__main__":

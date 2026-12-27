@@ -39,16 +39,16 @@ The user (or a browser or API tool the user authorized) sends each prompt in a n
 ### 4. Log
 
 ```
-S/citation_round_logger.py --arquivo rounds.json log --ia chatgpt --prompt "exact prompt" --marca "Brand A" --posicao 1 --marca "Brand B" --posicao 3
-S/citation_round_logger.py --arquivo rounds.json log --ia gemini --prompt "exact prompt" --marca "Brand A" --ausente
+S/citation_round_logger.py --file rounds.json log --assistant chatgpt --prompt "exact prompt" --brand "Brand A" --position 1 --brand "Brand B" --position 3
+S/citation_round_logger.py --file rounds.json log --assistant gemini --prompt "exact prompt" --brand "Brand A" --absent
 ```
 
-Repeat `--marca` and `--posicao` in the same order for each brand of the comparison set that appeared. `--ausente` records that none of them appeared.
+Repeat `--brand` and `--position` in the same order for each brand of the comparison set that appeared. `--absent` records that none of them appeared.
 
 ### 5. Summarize
 
 ```
-S/citation_round_logger.py --arquivo rounds.json report
+S/citation_round_logger.py --file rounds.json report
 ```
 
 Report per surface: rounds run, rounds where the brand appeared, the brands that appeared most, and the prompts where the brand never appeared. Keep recommendation ("who should I hire") separate from source ("which page was linked"): they are different outcomes.

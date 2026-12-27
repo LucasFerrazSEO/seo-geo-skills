@@ -1,52 +1,51 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ai-referrer-report: mede sessões e conversões que chegaram de assistentes de
-IA (ChatGPT, Perplexity, Gemini, Claude, Copilot e outros) a partir de um CSV
-exportado do Google Analytics 4, só pela origem real registrada.
+ai-referrer-report: measures sessions and conversions that came from AI
+assistants (ChatGPT, Perplexity, Gemini, Claude, Copilot and others) in a CSV
+exported from Google Analytics 4, using only the source that was recorded.
 
-O QUE FAZ
-    Lê um CSV do GA4 (relatório de aquisição de tráfego ou exploração) com a
-    dimensão "Session source" / "Origem da sessão" ou "Page referrer" /
-    "Referenciador da página", opcionalmente "Landing page" / "Página de
-    destino", e as métricas de sessões, sessões engajadas, usuários e
-    conversões ("Key events" / "Eventos principais"). Classifica cada origem
-    pela lista aberta ai_referrers.json e imprime:
+WHAT IT DOES
+    Reads a GA4 CSV (traffic acquisition report or exploration) with the
+    dimension "Session source" or "Page referrer", optionally "Landing page",
+    and the metrics sessions, engaged sessions, users and conversions ("Key
+    events"). Column names in English and in Portuguese are recognized.
+    Classifies each source by the open list ai_referrers.json and prints:
 
-    - sessões, sessões engajadas, usuários e conversões por plataforma
-      (chatgpt, perplexity, gemini, claude, copilot, outra-ia);
-    - a participação de cada plataforma no total de sessões do arquivo;
-    - as páginas de destino que mais receberam sessões de IA (top N);
-    - com --print-regex, a expressão regular pronta para uma condição
-      "corresponde à regex" de um grupo de canais personalizado do GA4.
+    - sessions, engaged sessions, users and conversions per platform
+      (chatgpt, perplexity, gemini, claude, copilot, other-ai);
+    - the share of each platform in the total sessions of the file;
+    - the landing pages with most AI sessions (top N);
+    - with --print-regex, the regular expression ready for a "matches regex"
+      condition of a GA4 custom channel group.
 
-MÉTODO
-    Classificação só pelo valor de origem ou referenciador que o GA4 gravou,
-    sem inferência: o host precisa ser igual a um domínio da lista ou
-    subdomínio dele (www.perplexity.ai conta como perplexity.ai). Entradas com
-    path_prefix (ex.: o assistente do Kagi em kagi.com/assistant) só
-    classificam quando o valor traz o caminho, o que acontece com o
-    referenciador da página; com a origem da sessão, que só traz o host, a
-    linha fica registrada como ambígua. Linhas de comentário do export (#) são
-    ignoradas; separador , ou ; e decimal com vírgula ou ponto são detectados.
+METHOD
+    Classification uses only the source or referrer value recorded by GA4,
+    with no inference: the host must be equal to a domain in the list or a
+    subdomain of it (www.perplexity.ai counts as perplexity.ai). Entries with
+    path_prefix (e.g. the Kagi assistant at kagi.com/assistant) only classify
+    when the value carries the path, which happens with the page referrer;
+    with the session source, which only carries the host, the row is recorded
+    as ambiguous. Comment lines of the export (#) are ignored; the separator
+    , or ; and the decimal comma or point are detected.
 
-USO
-    python ai_referrer_report.py export-ga4.csv
-    python ai_referrer_report.py export-ga4.csv --top 20
-    python ai_referrer_report.py export-ga4.csv --csv plataformas.csv --json relatorio.json
+USAGE
+    python ai_referrer_report.py ga4-export.csv
+    python ai_referrer_report.py ga4-export.csv --top 20
+    python ai_referrer_report.py ga4-export.csv --csv platforms.csv --json report.json
     python ai_referrer_report.py --print-regex
-    python ai_referrer_report.py export-ga4.csv --referrers minha-lista.json
+    python ai_referrer_report.py ga4-export.csv --referrers my-list.json
 
-LIMITAÇÕES
-    Parte do tráfego vindo de IA chega sem referenciador (aplicativo, cópia
-    do link, navegador que remove o cabeçalho) e aparece no GA4 como direto.
-    A ferramenta não estima essa parte: o número dela é um piso, não o total.
-    A origem da sessão pode vir de utm_source colocado pela própria
-    plataforma, e é contada como o GA4 a registrou. A lista de domínios muda
-    com o tempo e precisa de revisão.
+LIMITATIONS
+    Part of the traffic from AI arrives with no referrer (app, copied link,
+    browser that strips the header) and shows up in GA4 as direct. This tool
+    does not estimate that part: its number is a floor, not the total. The
+    session source may come from a utm_source set by the platform itself and
+    is counted as GA4 recorded it. The list of domains changes over time and
+    needs review.
 
-Autor: Lucas Ferraz (lucasferraz.com), dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -61,7 +60,7 @@ import unicodedata
 from collections import defaultdict
 from urllib.parse import urlsplit
 
-PLATAFORMAS = ("chatgpt", "perplexity", "gemini", "claude", "copilot", "outra-ia")
+PLATAFORMAS = ("chatgpt", "perplexity", "gemini", "claude", "copilot", "other-ai")
 
 
 def _chave(nome: str) -> str:
@@ -125,8 +124,8 @@ def para_numero(valor: str, decimal: str = "auto") -> float:
 
 
 def le_tabela(texto: str) -> tuple[list[str], list[list[str]], dict[str, int]]:
-    """Separa o export em blocos (linhas # e em branco dividem) e devolve o
-    primeiro bloco cujo cabeçalho tem coluna de origem ou referenciador."""
+    """Splits the export into blocks (# and blank lines divide them) and returns
+    the first block whose header has a source or referrer column."""
     blocos: list[list[str]] = [[]]
     for linha in texto.splitlines():
         if not linha.strip() or linha.lstrip().startswith("#"):
@@ -154,8 +153,10 @@ def carrega_lista(caminho: str) -> list[tuple[str, str, str]]:
     regras = []
     for plataforma, entradas in dados.get("platforms", {}).items():
         for e in entradas:
+            # "outra-ia" is the name used by lists written before the English version
+            plataforma = {"outra-ia": "other-ai"}.get(plataforma, plataforma)
             regras.append((e["domain"].lower().strip("."), e.get("path_prefix", ""), plataforma))
-    # domínio mais longo primeiro: gemini.google.com antes de um eventual google.com
+    # longest domain first: gemini.google.com before a possible google.com
     regras.sort(key=lambda r: -len(r[0]))
     return regras
 
@@ -173,8 +174,8 @@ def separa_host(valor: str) -> tuple[str, str]:
 
 
 def classifica(valor: str, regras) -> tuple[str, str]:
-    """Devolve (plataforma, "") se casou, ("", "ambigua") se só o host casou
-    com uma entrada que exige caminho, ou ("", "")."""
+    """Returns (platform, "") on a match, ("", "ambiguous") when only the host
+    matched an entry that requires a path, or ("", "")."""
     host, caminho = separa_host(valor)
     if not host:
         return "", ""
@@ -187,7 +188,7 @@ def classifica(valor: str, regras) -> tuple[str, str]:
                 return plataforma, ""
             if not caminho:
                 ambigua = True
-    return "", ("ambigua" if ambigua else "")
+    return "", ("ambiguous" if ambigua else "")
 
 
 def gera_regex(regras) -> tuple[str, dict[str, str], list[str]]:
@@ -207,27 +208,27 @@ def gera_regex(regras) -> tuple[str, dict[str, str], list[str]]:
 
 
 def _fmt(n: float) -> str:
-    return f"{int(round(n)):,}".replace(",", ".")
+    return f"{int(round(n)):,}"
 
 
 def _pct(parte: float, todo: float) -> str:
-    return (f"{100 * parte / todo:.1f}".replace(".", ",") + "%") if todo else "n/d"
+    return (f"{100 * parte / todo:.1f}" + "%") if todo else "n/a"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Sessões e conversões vindas de assistentes de IA em um export do GA4, só pela origem real.")
-    ap.add_argument("arquivo", nargs="?", help="CSV exportado do GA4 (ou '-' para entrada padrão)")
+        description="Sessions and conversions from AI assistants in a GA4 export, by recorded source only.")
+    ap.add_argument("arquivo", metavar="file", nargs="?", help="CSV exported from GA4 (or '-' for standard input)")
     ap.add_argument("--referrers", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                         "ai_referrers.json"),
-                    help="lista de domínios de IA (padrão: ai_referrers.json ao lado do script)")
-    ap.add_argument("--top", type=int, default=10, help="quantas páginas de destino mostrar (padrão 10)")
+                    help="list of AI domains (default: ai_referrers.json next to the script)")
+    ap.add_argument("--top", type=int, default=10, help="how many landing pages to show (default 10)")
     ap.add_argument("--decimal", choices=["auto", "comma", "dot"], default="auto",
-                    help="separador decimal dos números (padrão: detecção automática)")
-    ap.add_argument("--csv", metavar="ARQUIVO", help="grava o resumo por plataforma em CSV ('-' para a tela)")
-    ap.add_argument("--json", metavar="ARQUIVO", help="grava o relatório completo em JSON ('-' para a tela)")
+                    help="decimal separator of the numbers (default: automatic detection)")
+    ap.add_argument("--csv", metavar="FILE", help="write the summary per platform to CSV ('-' for the screen)")
+    ap.add_argument("--json", metavar="FILE", help="write the full report to JSON ('-' for the screen)")
     ap.add_argument("--print-regex", action="store_true",
-                    help="imprime a regex para grupo de canais personalizado do GA4 e sai")
+                    help="print the regex for a GA4 custom channel group and exit")
     args = ap.parse_args()
     for fluxo in (sys.stdout, sys.stderr):
         try:
@@ -238,23 +239,23 @@ def main() -> None:
     try:
         regras = carrega_lista(args.referrers)
     except (OSError, ValueError, KeyError) as exc:
-        print(f"Não consegui ler a lista {args.referrers}: {exc}", file=sys.stderr)
+        print(f"Could not read the list {args.referrers}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     if args.print_regex:
         geral, por_plat, fora = gera_regex(regras)
-        print("# Todas as plataformas de IA (condição: Origem da sessão / Session source, corresponde à regex)")
+        print("# All AI platforms (condition: Session source, matches regex)")
         print(geral)
-        print("\n# Por plataforma")
+        print("\n# Per platform")
         for p, rx in por_plat.items():
             print(f"{p}: {rx}")
         if fora:
-            print("\n# Fora da regex (dependem do caminho do referenciador, que a origem não traz): "
+            print("\n# Not in the regex (they depend on the referrer path, which the source does not carry): "
                   + ", ".join(fora))
         return
 
     if not args.arquivo:
-        ap.error("informe o arquivo CSV ou use --print-regex")
+        ap.error("give the CSV file or use --print-regex")
     try:
         if args.arquivo == "-":
             texto = sys.stdin.read()
@@ -262,13 +263,13 @@ def main() -> None:
             with open(args.arquivo, encoding="utf-8-sig", newline="") as fh:
                 texto = fh.read()
     except OSError as exc:
-        print(f"Não consegui ler {args.arquivo}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.arquivo}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     cabecalho, linhas, mapa = le_tabela(texto)
     if not cabecalho:
-        print("Erro: nenhuma tabela com coluna de origem da sessão (ou referenciador da página) "
-              "e coluna de sessões foi encontrada no arquivo.", file=sys.stderr)
+        print("Error: no table with a session source (or page referrer) column "
+              "and a sessions column was found in the file.", file=sys.stderr)
         sys.exit(2)
     col_origem = mapa.get("referrer", mapa.get("source"))
     nome_origem = cabecalho[col_origem]
@@ -293,7 +294,7 @@ def main() -> None:
         for m, v in valores.items():
             tot_geral[m] += v
         plataforma, flag = classifica(origem, regras)
-        if flag == "ambigua":
+        if flag == "ambiguous":
             ambiguas[origem] += valores.get("sessions", 0.0)
         if not plataforma:
             continue
@@ -352,25 +353,25 @@ def main() -> None:
         return
 
     print(f"\n=== ai-referrer-report: {args.arquivo} ===")
-    print(f"Coluna de origem: \"{nome_origem}\" | {lidas} linha(s) | lista de domínios versão "
+    print(f"Source column: \"{nome_origem}\" | {lidas} row(s) | domain list version "
           f"{_versao(args.referrers)}")
-    print(f"Sessões no arquivo: {_fmt(tot_geral['sessions'])} | vindas de IA: {_fmt(tot_ia['sessions'])} "
+    print(f"Sessions in the file: {_fmt(tot_geral['sessions'])} | from AI: {_fmt(tot_ia['sessions'])} "
           f"({_pct(tot_ia['sessions'], tot_geral['sessions'])})"
-          + (f" | conversões de IA: {_fmt(tot_ia['conversions'])} de {_fmt(tot_geral['conversions'])}"
+          + (f" | AI conversions: {_fmt(tot_ia['conversions'])} of {_fmt(tot_geral['conversions'])}"
              if "conversions" in metricas else ""))
 
-    print("\n-- POR PLATAFORMA --")
+    print("\n-- PER PLATFORM --")
     if not resumo:
-        print("  Nenhuma sessão com origem de assistente de IA no arquivo.")
-    cab = f"  {'plataforma':<11}{'sessões':>9}{'% total':>9}{'% IA':>8}"
+        print("  No session with an AI assistant as source in the file.")
+    cab = f"  {'platform':<11}{'sessions':>9}{'% total':>9}{'% AI':>8}"
     if "engaged" in metricas:
-        cab += f"{'engaj.':>8}"
+        cab += f"{'engag.':>8}"
     if "users" in metricas:
-        cab += f"{'usuários':>10}"
+        cab += f"{'users':>10}"
     if "conversions" in metricas:
         cab += f"{'conv.':>7}"
     if resumo:
-        print(cab + "  origens")
+        print(cab + "  sources")
     for r in resumo:
         linha = (f"  {r['platform']:<11}{_fmt(r['sessions']):>9}"
                  f"{_pct(r['sessions'], tot_geral['sessions']):>9}{_pct(r['sessions'], tot_ia['sessions']):>8}")
@@ -383,30 +384,30 @@ def main() -> None:
         print(linha + "  " + ", ".join(r["sources"]))
 
     if "landing" in mapa and paginas:
-        print(f"\n-- PÁGINAS DE DESTINO COM MAIS SESSÕES DE IA (top {args.top}) --")
+        print(f"\n-- LANDING PAGES WITH MOST AI SESSIONS (top {args.top}) --")
         for pg in paginas[:args.top]:
             detalhe = ", ".join(f"{k} {_fmt(v)}" for k, v in
                                 sorted(pg["by_platform"].items(), key=lambda kv: -kv[1]))
             conv = f", {_fmt(pg['conversions'])} conv." if "conversions" in metricas else ""
-            print(f"  {_fmt(pg['sessions']):>6} sessões{conv}  {pg['landing_page']}  ({detalhe})")
+            print(f"  {_fmt(pg['sessions']):>6} sessions{conv}  {pg['landing_page']}  ({detalhe})")
     elif "landing" not in mapa:
-        print("\n(Sem coluna de página de destino no arquivo: ranking por página não gerado.)")
+        print("\n(No landing page column in the file: page ranking not generated.)")
 
     if ambiguas:
-        print("\n-- ORIGENS AMBÍGUAS (host de IA que exige caminho, não classificadas) --")
+        print("\n-- AMBIGUOUS SOURCES (AI host that requires a path, not classified) --")
         for o, s in sorted(ambiguas.items(), key=lambda kv: -kv[1]):
-            print(f"  {o}: {_fmt(s)} sessão(ões)")
+            print(f"  {o}: {_fmt(s)} session(s)")
 
-    print("\n(Só a origem registrada pelo GA4. Tráfego de IA que chega sem referenciador "
-          "aparece como direto e não é estimado aqui: o número é um piso.)")
+    print("\n(Only the source recorded by GA4. AI traffic that arrives with no referrer "
+          "shows up as direct and is not estimated here: the number is a floor.)")
 
 
 def _versao(caminho: str) -> str:
     try:
         with open(caminho, encoding="utf-8") as fh:
-            return str(json.load(fh).get("version", "n/d"))
+            return str(json.load(fh).get("version", "n/a"))
     except (OSError, ValueError):
-        return "n/d"
+        return "n/a"
 
 
 if __name__ == "__main__":

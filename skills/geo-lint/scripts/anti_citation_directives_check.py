@@ -1,41 +1,40 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-anti-citation-directives-check — varre um HTML atrás de diretivas que
-bloqueiam citação e snippet, e que às vezes acabam na página sem o dono
-perceber (herdadas de template, plugin de SEO mal configurado, ou copiadas
-de outro projeto).
+anti-citation-directives-check: scans an HTML file for directives that block
+citation and snippets, and that sometimes end up on the page without the owner
+noticing (inherited from a template, a badly configured SEO plugin, or copied
+from another project).
 
-O QUE FAZ
-    Procura, no HTML:
+WHAT IT DOES
+    Looks in the HTML for:
 
-    1. `<meta name="robots">` (ou `googlebot`, `bingbot`) com `nosnippet`,
-       `noarchive`, `noimageindex` ou `max-snippet:N` (incluindo
-       `max-snippet:0`, que zera qualquer trecho citável no resultado de
-       busca tradicional).
-    2. Atributo `data-nosnippet` em qualquer elemento do corpo — marca um
-       trecho específico como não-citável mesmo com o resto da página
-       liberada.
-    3. Header HTTP equivalente (`X-Robots-Tag`) quando informado via
-       `--header` (a ferramenta não faz requisição HTTP; se você já tem o
-       header em mãos, cole aqui).
+    1. `<meta name="robots">` (or `googlebot`, `bingbot`) with `nosnippet`,
+       `noarchive`, `noimageindex` or `max-snippet:N` (including
+       `max-snippet:0`, which removes any quotable passage from the
+       traditional search result).
+    2. The `data-nosnippet` attribute on any element of the body: it marks a
+       specific passage as not quotable even when the rest of the page is
+       allowed.
+    3. The equivalent HTTP header (`X-Robots-Tag`) when given with `--header`
+       (the tool makes no HTTP request; if you have the header, paste it).
 
-    Nenhuma dessas diretivas impede indexação — impedem especificamente que
-    um trecho da página seja mostrado como citação (snippet no Google,
-    passagem citada por uma IA que respeita a diretiva).
+    None of these directives prevents indexing: they prevent a passage of the
+    page from being shown as a citation (Google snippet, passage cited by an
+    AI that respects the directive).
 
-USO
-    python anti_citation_directives_check.py pagina.html
-    python anti_citation_directives_check.py pagina.html --header "noindex, max-snippet:0"
+USAGE
+    python anti_citation_directives_check.py page.html
+    python anti_citation_directives_check.py page.html --header "noindex, max-snippet:0"
 
-LIMITAÇÕES
-    Não confirma que sistemas de IA de terceiros de fato respeitam essas
-    diretivas — cada provedor documenta separadamente quais tags obedece.
-    A ferramenta aponta a presença da diretiva no HTML; a decisão de
-    manter ou remover é do dono do site.
+LIMITATIONS
+    It does not confirm that third-party AI systems respect these directives:
+    each provider documents which tags it obeys. The tool reports the presence
+    of the directive in the HTML; keeping or removing it is the decision of
+    the site owner.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -55,30 +54,30 @@ def analisa_content(content: str, origem: str, atencoes: list[str]) -> None:
     partes = [p.strip().lower() for p in content.split(",")]
     for d in DIRETIVAS_ANTI_CITACAO:
         if d in partes:
-            atencoes.append(f"{origem}: diretiva \"{d}\" (bloqueia citação/snippet de todo o documento)")
+            atencoes.append(f"{origem}: directive \"{d}\" (blocks citation/snippet of the whole document)")
     m = MAX_SNIPPET_RE.search(content)
     if m:
         valor = int(m.group(1))
         if valor == 0:
-            atencoes.append(f"{origem}: \"max-snippet:0\" (zera qualquer trecho citável)")
+            atencoes.append(f"{origem}: \"max-snippet:0\" (removes any quotable passage)")
         elif valor > 0:
-            atencoes.append(f"{origem}: \"max-snippet:{valor}\" (limita o trecho citável a {valor} caracteres)")
+            atencoes.append(f"{origem}: \"max-snippet:{valor}\" (limits the quotable passage to {valor} characters)")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Varre HTML atrás de diretivas que bloqueiam citação e snippet."
+        description="Scan HTML for directives that block citation and snippets."
     )
-    ap.add_argument("arquivo", help="arquivo .html")
+    ap.add_argument("arquivo", metavar="file", help=".html file")
     ap.add_argument("--header", default="",
-                     help="valor do header HTTP X-Robots-Tag, se você já o tiver (a ferramenta não faz requisição)")
+                     help="value of the X-Robots-Tag HTTP header, if you have it (the tool makes no request)")
     args = ap.parse_args()
 
     try:
         with open(args.arquivo, encoding="utf-8") as fh:
             html = fh.read()
     except OSError as exc:
-        print(f"Não consegui ler {args.arquivo}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.arquivo}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     atencoes: list[str] = []
@@ -88,20 +87,20 @@ def main() -> None:
         analisa_content(content, f"<meta name=\"{nome}\">", atencoes)
 
     if args.header:
-        analisa_content(args.header, "header X-Robots-Tag informado", atencoes)
+        analisa_content(args.header, "given X-Robots-Tag header", atencoes)
 
     data_nosnippet = DATA_NOSNIPPET_RE.findall(html)
     if data_nosnippet:
-        atencoes.append(f"{len(data_nosnippet)} elemento(s) com atributo data-nosnippet no corpo")
+        atencoes.append(f"{len(data_nosnippet)} element(s) with the data-nosnippet attribute in the body")
 
     print(f"\n=== anti-citation-directives-check: {args.arquivo} ===")
     if not atencoes:
-        print("Nenhuma diretiva anti-citação encontrada.")
+        print("No anti-citation directive found.")
         sys.exit(0)
 
     for a in atencoes:
-        print("  ATENÇÃO  " + a)
-    print("\n(Presença da diretiva, não confirmação de que todo provedor de IA a respeita.)")
+        print("  WARNING  " + a)
+    print("\n(Presence of the directive, not confirmation that every AI provider respects it.)")
     sys.exit(1)
 
 

@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, "skills")
@@ -103,17 +104,17 @@ def check_examples():
     s = lambda *p: os.path.join(SKILLS, *p)  # noqa: E731
     expect("cannibalization: gsc finder",
            [s("cannibalization", "scripts", "gsc_cannibalization_finder.py"),
-            s("cannibalization", "examples", "gsc-export-example.csv")], "consulta(s)")
+            s("cannibalization", "examples", "gsc-export-example.csv")], "split query(ies)")
     expect("cannibalization: serp overlap",
            [s("cannibalization", "scripts", "serp_overlap.py"),
             s("cannibalization", "examples", "busca-a.json"),
-            s("cannibalization", "examples", "busca-b.json")], "em comum")
+            s("cannibalization", "examples", "busca-b.json")], "shared ->")
     expect("cannibalization: dominant type",
            [s("cannibalization", "scripts", "serp_dominant_type.py"),
             s("cannibalization", "examples", "serp-mista.json")], "/10")
     expect("pt-br-prose-lint: patterns",
            [s("pt-br-prose-lint", "scripts", "ai_prose_patterns_pt.py"),
-            s("pt-br-prose-lint", "examples", "texto-exemplo.md")], "AVISO")
+            s("pt-br-prose-lint", "examples", "texto-exemplo.md")], "WARNING")
     expect("topical-map: validate template",
            ["-m", "topicalmap", "validate", os.path.join("templates", "topical-map.json")],
            "0 error(s)", cwd=s("topical-map"), codes=(0,))
@@ -121,9 +122,10 @@ def check_examples():
            [s("ai-readiness", "scripts", "ai_bots_check.py"),
             os.path.join(ROOT, "tests", "fixtures", "robots.txt")], "GPTBot")
     page = os.path.join(ROOT, "tests", "fixtures", "page.html")
-    for script in ("citability_lint.py", "chunk_boundary_lint.py", "heading_structure_lint.py",
-                   "faq_schema_parity_check.py", "anti_citation_directives_check.py"):
-        expect(f"geo-lint: {script}", [s("geo-lint", "scripts", script), page], "")
+    for script, needle in (("citability_lint.py", "paragraph(s)"), ("chunk_boundary_lint.py", "section(s)"),
+                           ("heading_structure_lint.py", "heading(s)"), ("faq_schema_parity_check.py", "visible:"),
+                           ("anti_citation_directives_check.py", "directive")):
+        expect(f"geo-lint: {script}", [s("geo-lint", "scripts", script), page], needle)
     expect("schema-graph: jsonld graph", [s("schema-graph", "scripts", "jsonld_graph_check.py"), page], "")
     expect("ai-traffic: crawler log",
            [s("ai-traffic", "scripts", "ai_crawler_log_parser.py"),
@@ -134,11 +136,52 @@ def check_examples():
     expect("ai-traffic: GA4 regex",
            [s("ai-traffic", "scripts", "ai_referrer_report.py"), "--print-regex"], "perplexity", codes=(0,))
     expect("snippet-check: pixel width",
+           [s("snippet-check", "scripts", "snippet_pixel_measure.py"), "--title", "Example title"],
+           "within the limit", codes=(0,))
+    expect("snippet-check: Portuguese option name as alias",
            [s("snippet-check", "scripts", "snippet_pixel_measure.py"), "--titulo", "Example title"],
-           "px", codes=(0,))
+           "within the limit", codes=(0,))
     expect("ai-readiness: llms.txt lint",
            [s("ai-readiness", "scripts", "llms_txt_lint.py"),
             os.path.join(ROOT, "tests", "fixtures", "llms.txt")], "")
+
+
+def check_quality_rater():
+    """Whole flow of the quality-rater on a local HTML file, with no network."""
+    qr = os.path.join(SKILLS, "quality-rater", "scripts", "qr.py")
+    page = os.path.join(ROOT, "tests", "fixtures", "page.html")
+    answer = ('tp=biz pr=3 ym=0 yc=n fl=- ef=1 or=2 sk=1 ac=2 mp=2 ti=2 ad=2 xp=2 es=2 au=2 tr=2 wi=1 cr=1 '
+              '| "Example builds websites"')
+    with tempfile.TemporaryDirectory() as tmp:
+        out = ["--out", os.path.join(tmp, "out")]
+        for label, args, needle in (
+                ("collect", ["collect", "--url", "https://example.com/", "--html", page, "--locale", "en-US"],
+                 "collected 1 of 1"),
+                ("triage", ["triage"], "judge (ids): 1"),
+                ("sheet", ["sheet", "1"], "F: 48 words"),
+                ("answer", ["answer", "1", answer], "1 ok (17 answers)"),
+                ("rate", ["rate", "1"], "PQ Low |"),
+                ("report", ["report"], "1 judged | Low 1"),
+                ("Portuguese command name as alias", ["notar", "1"], "PQ Low |")):
+            expect(f"quality-rater: {label}", [qr] + args + out, needle, codes=(0,))
+        for fn in ("site-report.md", "site-report.html"):
+            if not any(fn in files for _p, _d, files in os.walk(tmp)):
+                fail(f"quality-rater: {fn} not written")
+
+
+def check_help_language():
+    """--help of every script runs and is in English (Portuguese aliases aside)."""
+    portuguese = re.compile(r"[ãõç]|\b(arquivo|padrão|não|uma|para|página|código|saída|limiar|grava|mostra)\b", re.I)
+    for name in sorted(os.listdir(SKILLS)):
+        folder = os.path.join(SKILLS, name, "scripts")
+        for fn in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if not fn.endswith(".py") or fn.startswith("qr_"):
+                continue
+            code, out = run([os.path.join(folder, fn), "--help"])
+            hit = portuguese.search(re.sub(r"--[\w-]+", "", out))
+            if code != 0 or hit:
+                fail(f"{name}/{fn} --help: exit {code}, Portuguese text: {hit and hit.group(0)!r}")
+    print("ok   --help of every script")
 
 
 def check_data():
@@ -185,6 +228,8 @@ def main():
         check_skill(name)
     print(f"{len(names)} skills checked")
     check_examples()
+    check_quality_rater()
+    check_help_language()
     if errors:
         print(f"\n{len(errors)} failure(s)")
         return 1

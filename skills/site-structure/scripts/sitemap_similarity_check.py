@@ -1,61 +1,61 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-sitemap-similarity-check: mede o quanto as páginas de um site se parecem
-entre si, página com página, seção com seção e título com título, depois de
-tirar a interface e o texto que o template repete em todas as páginas.
+sitemap-similarity-check: measures how similar the pages of a site are to one
+another, page to page, section to section and title to title, after removing
+the interface and the text the template repeats on every page.
 
-O QUE FAZ
-    Lê um sitemap (URL, sitemap index, .xml.gz, ou robots.txt com linhas
-    Sitemap:), uma lista de URLs (--urls arquivo.txt) ou uma pasta de HTML
-    local (--html-dir). Baixa as páginas com crawl educado (--delay,
-    --max-urls, --include/--exclude por regex), extrai o CORPO PRINCIPAL
-    (remove nav, header, footer, aside, form, script, style e blocos comuns
-    de ruído: menu, cookie, sidebar, share, breadcrumb) e remove também os
-    parágrafos e frases que se repetem em mais de X% das páginas
-    (boilerplate do template, --boilerplate-ratio, padrão 0.5).
+WHAT IT DOES
+    Reads a sitemap (URL, sitemap index, .xml.gz, or robots.txt with Sitemap:
+    lines), a list of URLs (--urls file.txt) or a folder of local HTML
+    (--html-dir). Downloads the pages with a polite crawl (--delay,
+    --max-urls, --include/--exclude by regex), extracts the MAIN BODY
+    (removes nav, header, footer, aside, form, script, style and common noise
+    blocks: menu, cookie, sidebar, share, breadcrumb) and also removes the
+    paragraphs and sentences repeated in more than X% of the pages (template
+    boilerplate, --boilerplate-ratio, default 0.5).
 
-    Três leituras:
-    a) página x página: TF-IDF + cosseno. Acima de --lsh-min páginas,
-       MinHash/LSH com shingles de 5 palavras gera os pares candidatos e o
-       cosseno roda só neles;
-    b) seção x seção: divide cada página por H2 (e H3 com --by-h3) e compara
-       blocos de páginas diferentes, apontando o heading das duas;
-    c) título e H1: Jaccard de bigramas e trigramas de palavras, depois de
-       tirar o sufixo de marca que se repete nos títulos.
-    Opcional --semantic: embeddings locais (sentence-transformers,
-    paraphrase-multilingual-MiniLM-L12-v2), só se estiver instalado.
+    Three readings:
+    a) page x page: TF-IDF + cosine. From --lsh-min pages up, MinHash/LSH
+       with 5-word shingles generates the candidate pairs and the cosine
+       runs only on them;
+    b) section x section: splits each page by H2 (and H3 with --by-h3) and
+       compares blocks of different pages, showing the heading of both;
+    c) title and H1: Jaccard of word bigrams and trigrams, after removing the
+       brand suffix repeated in the titles.
+    Optional --semantic: local embeddings (sentence-transformers,
+    paraphrase-multilingual-MiniLM-L12-v2), only if installed.
 
-MÉTODO
-    Generalização de uma checagem interna de lucasferrazseo.com, usada para
-    fazer valer a regra de canibalização do site e para conferir páginas de
-    região e de nicho montadas sobre template antes de publicar. Stopwords
-    pt-BR e um stemmer RSLP simplificado embutidos (--lang en troca para
-    stopwords em inglês, sem stemmer). Os limiares padrão (0.80 página,
-    0.85 seção, 0.60 título) são pontos de partida ajustáveis. O Google não
-    publica percentual de duplicação, e nenhum destes números é limite dele.
+METHOD
+    Generalized from an internal check of lucasferrazseo.com, used to enforce
+    the site's cannibalization rule and to check location and niche pages
+    built on a template before publishing. Built-in pt-BR stopwords and a
+    simplified RSLP stemmer (--lang en switches to English stopwords, no
+    stemmer). The default thresholds (0.80 page, 0.85 section, 0.60 title)
+    are adjustable starting points. Google does not publish a duplication
+    percentage, and none of these numbers is a Google limit.
 
-USO
-    python sitemap_similarity_check.py https://exemplo.com/sitemap.xml
-    python sitemap_similarity_check.py https://exemplo.com/robots.txt --include "/blog/"
+USAGE
+    python sitemap_similarity_check.py https://example.com/sitemap.xml
+    python sitemap_similarity_check.py https://example.com/robots.txt --include "/blog/"
     python sitemap_similarity_check.py --urls urls.txt --delay 2
-    python sitemap_similarity_check.py --html-dir examples/paginas
-    python sitemap_similarity_check.py https://exemplo.com/sitemap.xml --csv pares.csv --json pares.json
-    python sitemap_similarity_check.py https://exemplo.com/sitemap.xml --by-h3 --semantic
-    python sitemap_similarity_check.py https://exemplo.com/sitemap.xml --strict   # saída 1 se houver par acima do limiar
+    python sitemap_similarity_check.py --html-dir path/to/pages
+    python sitemap_similarity_check.py https://example.com/sitemap.xml --csv pairs.csv --json pairs.json
+    python sitemap_similarity_check.py https://example.com/sitemap.xml --by-h3 --semantic
+    python sitemap_similarity_check.py https://example.com/sitemap.xml --strict   # exit code 1 if a page or section pair is above the threshold
 
-LIMITAÇÕES
-    HTML puro, sem executar JavaScript. A remoção de ruído é heurística e
-    pode deixar sobra de interface ou cortar conteúdo real em página fora do
-    padrão. Em páginas feitas sobre o mesmo template, o texto comum pode ser
-    removido como boilerplate: o relatório mostra quanto foi removido, e
-    --boilerplate-ratio 1 desliga essa remoção. Similaridade lexical não é
-    julgamento de qualidade nem de intenção de busca.
+LIMITATIONS
+    Plain HTML, JavaScript is not run. Noise removal is heuristic and may
+    leave interface leftovers or cut real content on unusual pages. On pages
+    built on the same template, the common text may be removed as
+    boilerplate: the report shows how much was removed, and
+    --boilerplate-ratio 1 turns this removal off. Lexical similarity is not a
+    judgment of quality or of search intent.
 
-Autor: Lucas Ferraz (lucasferraz.com).
-Dependências: requests, beautifulsoup4 (lxml opcional); sentence-transformers
-opcional para --semantic. Ver requirements.txt.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com).
+Dependencies: requests, beautifulsoup4 (lxml optional); sentence-transformers
+optional for --semantic. See requirements.txt.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ try:
     from bs4 import BeautifulSoup
 except ImportError:
     print(
-        "Dependência faltando. Instale com:\n"
+        "Missing dependency. Install with:\n"
         "    pip install -r requirements.txt",
         file=sys.stderr,
     )
@@ -129,8 +129,8 @@ yourselves also may might must shall us get got
 
 
 # ---------------------------------------------------------------------------
-# Stemmer RSLP simplificado (Orengo e Huyck, 2001), subconjunto das regras.
-# Cada regra: (sufixo, tamanho mínimo do radical, substituição, exceções)
+# Simplified RSLP stemmer (Orengo and Huyck, 2001), a subset of the rules.
+# Each rule: (suffix, minimum stem length, replacement, exceptions)
 # ---------------------------------------------------------------------------
 R_PLURAL = [
     ("ns", 1, "m", ()), ("ões", 3, "ão", ()), ("ães", 1, "ão", ("mães",)),
@@ -225,7 +225,7 @@ def palavras(texto: str) -> list[str]:
 
 
 def termos(texto: str, lang: str) -> list[str]:
-    """Palavras sem stopword, com stemmer em pt."""
+    """Words without stopwords, stemmed when the language is pt."""
     stop = STOP_PT if lang == "pt" else STOP_EN
     out = []
     for w in palavras(texto):
@@ -236,7 +236,7 @@ def termos(texto: str, lang: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Rede
+# Network
 # ---------------------------------------------------------------------------
 class Cliente:
     def __init__(self, delay: float):
@@ -255,18 +255,18 @@ class Cliente:
                 r = self.s.get(url, timeout=TIMEOUT)
             except requests.RequestException as exc:
                 self._ultimo = time.monotonic()
-                self.erros.append((url, f"erro de rede: {exc.__class__.__name__}"))
+                self.erros.append((url, f"network error: {exc.__class__.__name__}"))
                 return None
             self._ultimo = time.monotonic()
             if r.status_code == 429 and tentativa == 1:
                 ra = r.headers.get("Retry-After", "")
                 pausa = int(ra) if ra.isdigit() else 30
                 pausa = max(5, min(pausa, 120))
-                print(f"  429 em {url}: esperando {pausa}s e tentando de novo uma vez", file=sys.stderr)
+                print(f"  429 at {url}: waiting {pausa}s and trying once more", file=sys.stderr)
                 time.sleep(pausa)
                 continue
             if r.status_code == 429:
-                self.erros.append((url, "429 (limite de requisições), aumente --delay"))
+                self.erros.append((url, "429 (rate limit), increase --delay"))
                 return None
             return r
         return None
@@ -290,7 +290,7 @@ def le_sitemap(cli: Cliente, url: str, visitados: set[str], limite_sitemaps: int
     r = cli.get(url)
     if r is None or r.status_code != 200:
         if r is not None:
-            cli.erros.append((url, f"sitemap respondeu {r.status_code}"))
+            cli.erros.append((url, f"sitemap returned {r.status_code}"))
         return []
     if urlparse(url).path.endswith("robots.txt"):
         filhos = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", r.text)
@@ -301,7 +301,7 @@ def le_sitemap(cli: Cliente, url: str, visitados: set[str], limite_sitemaps: int
     try:
         raiz = ET.fromstring(xml_de_resposta(r))
     except (ET.ParseError, OSError) as exc:
-        cli.erros.append((url, f"XML inválido: {exc}"))
+        cli.erros.append((url, f"invalid XML: {exc}"))
         return []
     locs: list[str] = []
     if sem_ns(raiz.tag) == "sitemapindex":
@@ -318,7 +318,7 @@ def le_sitemap(cli: Cliente, url: str, visitados: set[str], limite_sitemaps: int
 
 
 # ---------------------------------------------------------------------------
-# Extração do corpo principal
+# Main body extraction
 # ---------------------------------------------------------------------------
 def escolhe_parser() -> str:
     try:
@@ -336,12 +336,12 @@ class Pagina:
     url: str
     titulo: str = ""
     h1: str = ""
-    blocos: list[tuple[str, str]] = field(default_factory=list)  # (tag, texto)
+    blocos: list[tuple[str, str]] = field(default_factory=list)  # (tag, text)
     corpo: str = ""
     corpo_bruto: str = ""
     palavras_brutas: int = 0
     palavras_finais: int = 0
-    secoes: list[tuple[str, str]] = field(default_factory=list)  # (heading, texto)
+    secoes: list[tuple[str, str]] = field(default_factory=list)  # (heading, text)
     headings: list[str] = field(default_factory=list)
 
 
@@ -358,7 +358,7 @@ def extrai_pagina(url: str, html: str) -> Pagina:
 
     for tag in soup(TAGS_DESCARTADAS):
         tag.decompose()
-    # header e footer do site saem; os de dentro de article/main ficam, exceto footer
+    # site header and footer are removed; those inside article/main stay, except footer
     for tag in soup.find_all(["header", "footer"]):
         if tag.name == "footer" or not tag.find_parent(["article", "main"]):
             tag.decompose()
@@ -387,7 +387,7 @@ def extrai_pagina(url: str, html: str) -> Pagina:
 
 
 # ---------------------------------------------------------------------------
-# Boilerplate: blocos e frases repetidos em mais de X% das páginas
+# Boilerplate: blocks and sentences repeated in more than X% of the pages
 # ---------------------------------------------------------------------------
 RE_FRASE = re.compile(r"(?<=[.!?])\s+")
 
@@ -397,8 +397,8 @@ def norm(t: str) -> str:
 
 
 def remove_boilerplate(paginas: list[Pagina], ratio: float, min_paginas: int) -> tuple[int, int, list]:
-    """Tira blocos e frases presentes em mais de `ratio` das páginas.
-    Devolve (n blocos, n frases, lista dos trechos removidos com contagem)."""
+    """Removes blocks and sentences present in more than `ratio` of the pages.
+    Returns (n blocks, n sentences, list of removed passages with counts)."""
     n = len(paginas)
     if ratio >= 1 or n < min_paginas:
         for p in paginas:
@@ -442,7 +442,7 @@ def finaliza(p: Pagina, blocos_bp: set, frases_bp: set) -> None:
             t = " ".join(partes).strip()
         if t:
             limpos.append((tag, t))
-    # p.blocos fica intacto: seções e score_bruto usam o corpo principal inteiro
+    # p.blocos stays intact: sections and score_bruto (raw_score) use the full main body
     p.corpo ="\n".join(t for tag, t in limpos if tag not in HEADINGS)
     p.palavras_finais = len(palavras(p.corpo))
     p.headings = [t for tag, t in limpos if tag in ("h2", "h3")]
@@ -450,7 +450,7 @@ def finaliza(p: Pagina, blocos_bp: set, frases_bp: set) -> None:
 
 def monta_secoes(p: Pagina, by_h3: bool) -> None:
     cortes = {"h2", "h3"} if by_h3 else {"h2"}
-    atual, textos = "(abertura)", []
+    atual, textos = "(intro)", []
     secoes = []
     for tag, t in p.blocos:
         if tag in cortes:
@@ -467,7 +467,7 @@ def monta_secoes(p: Pagina, by_h3: bool) -> None:
 
 
 # ---------------------------------------------------------------------------
-# TF-IDF, cosseno, MinHash/LSH, Jaccard
+# TF-IDF, cosine, MinHash/LSH, Jaccard
 # ---------------------------------------------------------------------------
 def tfidf(docs: list[list[str]]) -> list[dict[str, float]]:
     n = len(docs)
@@ -539,7 +539,7 @@ RE_SEP_TITULO = re.compile(r"\s+[|\-–—·:»]\s+")
 
 
 def tira_sufixo_marca(titulos: list[str]) -> list[str]:
-    """Remove o segmento de título (separado por barra vertical ou hífen) comum a mais da metade."""
+    """Removes the title segment (separated by a vertical bar or hyphen) common to more than half."""
     cont: Counter = Counter()
     for t in titulos:
         partes = RE_SEP_TITULO.split(t)
@@ -555,7 +555,7 @@ def tira_sufixo_marca(titulos: list[str]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Semântico (opcional)
+# Semantic (optional)
 # ---------------------------------------------------------------------------
 MODELO = "paraphrase-multilingual-MiniLM-L12-v2"
 
@@ -566,13 +566,13 @@ def semantico(paginas: list[Pagina]):
         import numpy as np
         from sentence_transformers import SentenceTransformer
     except ImportError:
-        print("  --semantic ignorado: sentence-transformers não está instalado "
-              "(pip install sentence-transformers). Seguindo só no lexical.", file=sys.stderr)
+        print("  --semantic ignored: sentence-transformers is not installed "
+              "(pip install sentence-transformers). Continuing with the lexical reading only.", file=sys.stderr)
         return None
     try:
         modelo = SentenceTransformer(MODELO)
     except Exception as exc:  # noqa: BLE001
-        print(f"  --semantic ignorado: não consegui carregar o modelo {MODELO} ({exc}).", file=sys.stderr)
+        print(f"  --semantic ignored: could not load the model {MODELO} ({exc}).", file=sys.stderr)
         return None
     vetores = []
     for p in paginas:
@@ -585,7 +585,7 @@ def semantico(paginas: list[Pagina]):
 
 
 # ---------------------------------------------------------------------------
-# Principal
+# Main
 # ---------------------------------------------------------------------------
 def curto(url: str) -> str:
     p = urlparse(url)
@@ -624,13 +624,13 @@ def baixa(urls: list[str], cli: Cliente) -> list[Pagina]:
         if r is None:
             continue
         if r.status_code != 200:
-            cli.erros.append((u, f"respondeu {r.status_code}"))
+            cli.erros.append((u, f"returned {r.status_code}"))
             continue
         if "html" not in r.headers.get("Content-Type", "").lower():
-            cli.erros.append((u, "não é HTML"))
+            cli.erros.append((u, "not HTML"))
             continue
         if r.url in finais:
-            cli.erros.append((u, f"redireciona para URL já lida ({r.url})"))
+            cli.erros.append((u, f"redirects to a URL already read ({r.url})"))
             continue
         finais.add(r.url)
         r.encoding = r.encoding if r.encoding and r.encoding.lower() != "iso-8859-1" else r.apparent_encoding
@@ -654,45 +654,45 @@ def main() -> None:
         except (AttributeError, ValueError):
             pass
     ap = argparse.ArgumentParser(
-        description="Similaridade entre páginas de um sitemap: página, seção e título/H1, sem o boilerplate do template."
+        description="Similarity between the pages of a sitemap: page, section and title/H1, without the template boilerplate."
     )
     ap.add_argument("sitemap", nargs="?", default="",
-                    help="URL do sitemap, do sitemap index (.xml ou .xml.gz) ou do robots.txt")
-    ap.add_argument("--urls", default="", help="arquivo .txt com uma URL por linha (em vez do sitemap)")
-    ap.add_argument("--html-dir", default="", help="pasta com arquivos .html locais (sem rede)")
-    ap.add_argument("--max-urls", type=int, default=200, help="máximo de páginas lidas (padrão 200)")
-    ap.add_argument("--delay", type=float, default=1.0, help="segundos entre requisições (padrão 1.0)")
-    ap.add_argument("--include", default="", help="regex: só URLs que casam")
-    ap.add_argument("--exclude", default="", help="regex: descarta URLs que casam")
+                    help="URL of the sitemap, sitemap index (.xml or .xml.gz) or robots.txt")
+    ap.add_argument("--urls", default="", help=".txt file with one URL per line (instead of the sitemap)")
+    ap.add_argument("--html-dir", default="", help="folder with local .html files (no network)")
+    ap.add_argument("--max-urls", type=int, default=200, help="maximum pages read (default 200)")
+    ap.add_argument("--delay", type=float, default=1.0, help="seconds between requests (default 1.0)")
+    ap.add_argument("--include", default="", help="regex: only URLs that match")
+    ap.add_argument("--exclude", default="", help="regex: drops URLs that match")
     ap.add_argument("--lang", choices=("pt", "en"), default="pt",
-                    help="pt: stopwords pt-BR + stemmer RSLP simplificado (padrão); en: stopwords em inglês, sem stemmer")
-    ap.add_argument("--threshold", type=float, default=0.80, help="limiar página x página (padrão 0.80)")
-    ap.add_argument("--section-threshold", type=float, default=0.85, help="limiar seção x seção (padrão 0.85)")
-    ap.add_argument("--title-threshold", type=float, default=0.60, help="limiar título/H1 (padrão 0.60)")
-    ap.add_argument("--semantic-threshold", type=float, default=0.90, help="limiar do --semantic (padrão 0.90)")
+                    help="language of the analysed content. pt: pt-BR stopwords + simplified RSLP stemmer (default); en: English stopwords, no stemmer")
+    ap.add_argument("--threshold", type=float, default=0.80, help="page x page threshold (default 0.80)")
+    ap.add_argument("--section-threshold", type=float, default=0.85, help="section x section threshold (default 0.85)")
+    ap.add_argument("--title-threshold", type=float, default=0.60, help="title/H1 threshold (default 0.60)")
+    ap.add_argument("--semantic-threshold", type=float, default=0.90, help="--semantic threshold (default 0.90)")
     ap.add_argument("--boilerplate-ratio", type=float, default=0.50,
-                    help="remove blocos/frases presentes em mais desta fração das páginas (padrão 0.50; 1 desliga)")
+                    help="removes blocks/sentences present in more than this fraction of the pages (default 0.50; 1 turns it off)")
     ap.add_argument("--boilerplate-min-pages", type=int, default=5,
-                    help="só remove boilerplate com pelo menos N páginas (padrão 5)")
-    ap.add_argument("--by-h3", action="store_true", help="divide seções também por H3")
-    ap.add_argument("--min-words", type=int, default=50, help="página com menos palavras úteis fica fora (padrão 50)")
-    ap.add_argument("--min-section-words", type=int, default=30, help="seção com menos palavras fica fora (padrão 30)")
+                    help="only removes boilerplate with at least N pages (default 5)")
+    ap.add_argument("--by-h3", action="store_true", help="also splits sections by H3")
+    ap.add_argument("--min-words", type=int, default=50, help="a page with fewer useful words is left out (default 50)")
+    ap.add_argument("--min-section-words", type=int, default=30, help="a section with fewer words is left out (default 30)")
     ap.add_argument("--sitewide-ratio", type=float, default=0.90,
-                    help="seção idêntica em mais desta fração das páginas sai da comparação de seções (padrão 0.90)")
+                    help="a section identical in more than this fraction of the pages leaves the section comparison (default 0.90)")
     ap.add_argument("--lsh-min", type=int, default=150,
-                    help="a partir de N páginas usa MinHash/LSH para gerar candidatos (padrão 150)")
+                    help="from N pages up, uses MinHash/LSH to generate candidates (default 150)")
     ap.add_argument("--semantic", action="store_true",
-                    help=f"também calcula similaridade semântica local ({MODELO}), se instalado")
-    ap.add_argument("--top", type=int, default=10, help="quantos pares mostrar no terminal (padrão 10)")
-    ap.add_argument("--csv", default="", help="grava os pares em CSV")
-    ap.add_argument("--json", default="", help="grava o resultado completo em JSON")
+                    help=f"also computes local semantic similarity ({MODELO}), if installed")
+    ap.add_argument("--top", type=int, default=10, help="how many pairs to show in the terminal (default 10)")
+    ap.add_argument("--csv", default="", help="writes the pairs as CSV")
+    ap.add_argument("--json", default="", help="writes the full result as JSON")
     ap.add_argument("--strict", action="store_true",
-                    help="código de saída 1 se houver par de página ou de seção acima do limiar")
+                    help="exit code 1 if a page or section pair is above the threshold")
     args = ap.parse_args()
 
     fontes = sum(bool(x) for x in (args.sitemap, args.urls, args.html_dir))
     if fontes != 1:
-        ap.error("informe exatamente uma fonte: URL do sitemap, --urls ou --html-dir")
+        ap.error("provide exactly one source: sitemap URL, --urls or --html-dir")
 
     cli = Cliente(args.delay)
     if args.html_dir:
@@ -704,7 +704,7 @@ def main() -> None:
         urls = coleta_urls(args, cli)
         n_urls = len(urls)
         if not urls:
-            print("Nenhuma URL encontrada (confira o sitemap e os filtros --include/--exclude).", file=sys.stderr)
+            print("No URL found (check the sitemap and the --include/--exclude filters).", file=sys.stderr)
             for u, e in cli.erros:
                 print(f"  {u}: {e}", file=sys.stderr)
             sys.exit(2)
@@ -719,20 +719,20 @@ def main() -> None:
         monta_secoes(p, args.by_h3)
     n = len(paginas)
     if n < 2:
-        print(f"Só {n} página(s) com texto suficiente para comparar.", file=sys.stderr)
+        print(f"Only {n} page(s) with enough text to compare.", file=sys.stderr)
         sys.exit(2)
 
-    # a) página x página
+    # a) page x page
     vet = tfidf([termos(p.corpo, args.lang) for p in paginas])
     vet_b = tfidf([termos(p.corpo_bruto, args.lang) for p in paginas])
     if n >= args.lsh_min:
         cand = candidatos_lsh([palavras(p.corpo_bruto) for p in paginas])
-        modo = f"MinHash/LSH gerou {len(cand)} candidato(s) de {n * (n - 1) // 2} pares possíveis"
+        modo = f"MinHash/LSH generated {len(cand)} candidate(s) out of {n * (n - 1) // 2} possible pairs"
     else:
         cand = {(i, j) for i in range(n) for j in range(i + 1, n)}
-        modo = f"{len(cand)} pares (todos contra todos)"
+        modo = f"{len(cand)} pairs (all against all)"
 
-    # c) título/H1 (todos os pares, é barato)
+    # c) title/H1 (all pairs, it is cheap)
     tit = tira_sufixo_marca([p.titulo for p in paginas])
     ng_t = [ngramas(t) for t in tit]
     ng_h = [ngramas(p.h1) for p in paginas]
@@ -754,9 +754,9 @@ def main() -> None:
                 if (i, j) not in pares:
                     pares[(i, j)] = par(i, j)
 
-    # b) seção x seção
-    # seção de texto idêntico em mais de --sitewide-ratio das páginas (caixa de autor,
-    # CTA fixo) sai da comparação e aparece uma vez só no relatório
+    # b) section x section
+    # a section with identical text in more than --sitewide-ratio of the pages (author box,
+    # fixed CTA) leaves the comparison and appears only once in the report
     df_secao: Counter = Counter()
     for p in paginas:
         df_secao.update({norm(t) for _, t in p.secoes})
@@ -806,48 +806,48 @@ def main() -> None:
     final = sum(p.palavras_finais for p in paginas)
     pct_bp = 100 * (1 - final / bruto)
 
-    # ---------------- relatório ----------------
+    # ---------------- report ----------------
     print(f"\n=== {NOME}: {origem} ===")
-    print(f"URLs na fila: {n_urls} | páginas comparadas: {n} | fora por corpo vazio (< {args.min_words} palavras): "
-          f"{len(curtas)} | falhas: {len(cli.erros)}")
+    print(f"URLs in the queue: {n_urls} | pages compared: {n} | left out for empty body (< {args.min_words} words): "
+          f"{len(curtas)} | failures: {len(cli.erros)}")
     if args.boilerplate_ratio < 1 and n >= args.boilerplate_min_pages:
-        print(f"Boilerplate: {n_bp_blocos} bloco(s) e {n_bp_frases} frase(s) presentes em mais de "
-              f"{args.boilerplate_ratio:.0%} das páginas, {pct_bp:.0f}% do texto do corpo principal")
+        print(f"Boilerplate: {n_bp_blocos} block(s) and {n_bp_frases} sentence(s) present in more than "
+              f"{args.boilerplate_ratio:.0%} of the pages, {pct_bp:.0f}% of the main body text")
         if pct_bp > 50:
-            print("  ATENÇÃO  mais da metade do corpo principal é texto comum a muitas páginas."
-                  " Em páginas de região ou de nicho feitas sobre template, esse já é o sinal de duplicação.")
+            print("  WARNING  more than half of the main body is text shared by many pages."
+                  " On location or niche pages built on a template, this alone is the duplication signal.")
         if pouco_proprio:
-            print(f"  ATENÇÃO  {len(pouco_proprio)} página(s) com menos de {args.min_words} palavras próprias"
-                  " depois de tirar o texto comum:")
+            print(f"  WARNING  {len(pouco_proprio)} page(s) with fewer than {args.min_words} unique words"
+                  " after removing the shared text:")
             for p in pouco_proprio[: args.top]:
-                print(f"           {curto(p.url)} ({p.palavras_finais} de {p.palavras_brutas} palavras)")
+                print(f"           {curto(p.url)} ({p.palavras_finais} of {p.palavras_brutas} words)")
         if removidos:
-            print("  Trechos comuns mais repetidos:")
+            print("  Most repeated shared passages:")
             for c, t in removidos[:5]:
-                print(f"    {c}/{n} páginas  \"{t[:80]}{'...' if len(t) > 80 else ''}\"")
+                print(f"    {c}/{n} pages  \"{t[:80]}{'...' if len(t) > 80 else ''}\"")
     else:
-        print("Boilerplate: remoção desligada (ratio 1 ou menos páginas que --boilerplate-min-pages)")
-    print(f"Leitura página x página: {modo}\n")
-    print(f"Página x página (TF-IDF cosseno >= {args.threshold:.2f}, sem boilerplate ou corpo inteiro): "
-          f"{len(paginas_altas)} par(es)")
-    print(f"Seção x seção   (TF-IDF cosseno >= {args.section_threshold:.2f}): {len(secoes_altas)} par(es) "
-          f"em {len(secoes)} seções de {'H2/H3' if args.by_h3 else 'H2'}")
+        print("Boilerplate: removal is off (ratio 1 or fewer pages than --boilerplate-min-pages)")
+    print(f"Page x page reading: {modo}\n")
+    print(f"Page x page       (TF-IDF cosine >= {args.threshold:.2f}, without boilerplate or full body): "
+          f"{len(paginas_altas)} pair(s)")
+    print(f"Section x section (TF-IDF cosine >= {args.section_threshold:.2f}): {len(secoes_altas)} pair(s) "
+          f"in {len(secoes)} sections by {'H2/H3' if args.by_h3 else 'H2'}")
     if secoes_sitewide:
-        print(f"                  {len(secoes_sitewide)} seção(ões) idêntica(s) em mais de {args.sitewide_ratio:.0%} "
-              f"das páginas ficaram fora da comparação, por exemplo \"{secoes_sitewide[0][1][:50]}\"")
-    print(f"Título/H1       (Jaccard 2-3-gramas >= {args.title_threshold:.2f}): {len(titulos_altos)} par(es)")
+        print(f"                  {len(secoes_sitewide)} section(s) identical in more than {args.sitewide_ratio:.0%} "
+              f"of the pages were left out of the comparison, for example \"{secoes_sitewide[0][1][:50]}\"")
+    print(f"Title/H1          (Jaccard 2-3-grams >= {args.title_threshold:.2f}): {len(titulos_altos)} pair(s)")
     if sem is not None:
-        print(f"Semântico       (cosseno de embeddings >= {args.semantic_threshold:.2f}): {len(semanticos_altos)} par(es)")
+        print(f"Semantic          (embedding cosine >= {args.semantic_threshold:.2f}): {len(semanticos_altos)} pair(s)")
 
     if paginas_altas:
-        print(f"\nTop {args.top} pares de página:")
+        print(f"\nTop {args.top} page pairs:")
         for s, (i, j) in paginas_altas[: args.top]:
             v = pares[(i, j)]
             print(f"  {s:.2f}  {curto(paginas[i].url)}  x  {curto(paginas[j].url)}  "
-                  f"(sem boilerplate {v['score_pagina']:.2f}, corpo inteiro {v['score_bruto']:.2f}, "
-                  f"título {v['score_titulo']:.2f})")
+                  f"(without boilerplate {v['score_pagina']:.2f}, full body {v['score_bruto']:.2f}, "
+                  f"title {v['score_titulo']:.2f})")
     if secoes_altas:
-        # agrupa os pares em componentes: "esta seção se repete em K páginas"
+        # groups the pairs into components: "this section repeats on K pages"
         pai = list(range(len(secoes)))
 
         def raiz(x: int) -> int:
@@ -866,36 +866,36 @@ def main() -> None:
             grupos[raiz(si)].append(si)
         ordem = sorted(grupos.items(), key=lambda kv: (-len({secoes[x][0] for x in kv[1]}),
                                                        -sum(soma[kv[0]]) / len(soma[kv[0]])))
-        print(f"\nSeções repetidas, agrupadas ({len(grupos)} grupo(s); top {args.top}):")
+        print(f"\nRepeated sections, grouped ({len(grupos)} group(s); top {args.top}):")
         for g, membros in ordem[: args.top]:
             pags = sorted({secoes[x][0] for x in membros})
             media = sum(soma[g]) / len(soma[g])
             ex = secoes[membros[0]]
-            print(f"  {len(pags)} páginas | média {media:.2f} | \"{ex[1][:60]}\"")
-            print(f"      ex.: {', '.join(curto(paginas[p].url) for p in pags[:3])}"
+            print(f"  {len(pags)} pages | mean {media:.2f} | \"{ex[1][:60]}\"")
+            print(f"      e.g. {', '.join(curto(paginas[p].url) for p in pags[:3])}"
                   f"{' ...' if len(pags) > 3 else ''}")
-        print(f"\nTop {args.top} pares de seção:")
+        print(f"\nTop {args.top} section pairs:")
         for s, a, b in secoes_altas[: args.top]:
             pa, ha, _ = secoes[a]
             pb, hb, _ = secoes[b]
             print(f"  {s:.2f}  {curto(paginas[pa].url)} \"{ha[:60]}\"\n        x {curto(paginas[pb].url)} \"{hb[:60]}\"")
     if titulos_altos:
-        print(f"\nTop {args.top} títulos/H1 parecidos:")
+        print(f"\nTop {args.top} similar titles/H1:")
         for s, i, j in titulos_altos[: args.top]:
             print(f"  {s:.2f}  \"{tit[i][:55]}\"  x  \"{tit[j][:55]}\"")
     if semanticos_altos:
-        print(f"\nTop {args.top} pares semânticos:")
+        print(f"\nTop {args.top} semantic pairs:")
         for s, i, j in semanticos_altos[: args.top]:
             print(f"  {s:.2f}  {curto(paginas[i].url)}  x  {curto(paginas[j].url)}")
     if cli.erros:
-        print("\nFalhas:")
+        print("\nFailures:")
         for u, e in cli.erros[:20]:
             print(f"  {u}: {e}")
         if len(cli.erros) > 20:
-            print(f"  ... e mais {len(cli.erros) - 20}")
-    print("\n(Limiares são ponto de partida ajustável, não limite do Google. Leia os pares antes de decidir.)")
+            print(f"  ... and {len(cli.erros) - 20} more")
+    print("\n(Thresholds are adjustable starting points, not a Google limit. Read the pairs before deciding.)")
 
-    # ---------------- saídas ----------------
+    # ---------------- outputs ----------------
     linhas = []
     secoes_por_par: dict[tuple[int, int], list] = defaultdict(list)
     for s, a, b in secoes_altas:
@@ -908,39 +908,39 @@ def main() -> None:
             pares[k] = par(*k)
     for i, j in sorted(chaves, key=lambda k: -max(pares[k]["score_pagina"], pares[k]["score_bruto"])):
         v = pares[(i, j)]
-        base = {"url_a": paginas[i].url, "url_b": paginas[j].url, "score_pagina": round(v["score_pagina"], 4),
-                "score_titulo": round(v["score_titulo"], 4), "score_bruto": round(v["score_bruto"], 4)}
+        base = {"url_a": paginas[i].url, "url_b": paginas[j].url, "page_score": round(v["score_pagina"], 4),
+                "title_score": round(v["score_titulo"], 4), "raw_score": round(v["score_bruto"], 4)}
         if sem is not None:
-            base["score_semantico"] = round(float(sem[i, j]), 4)
+            base["semantic_score"] = round(float(sem[i, j]), 4)
         if secoes_por_par.get((i, j)):
             for ha, hb, s in secoes_por_par[(i, j)]:
-                linhas.append({**base, "secao_a": ha, "secao_b": hb, "score_secao": round(s, 4)})
+                linhas.append({**base, "section_a": ha, "section_b": hb, "section_score": round(s, 4)})
         else:
-            linhas.append({**base, "secao_a": "", "secao_b": "", "score_secao": ""})
+            linhas.append({**base, "section_a": "", "section_b": "", "section_score": ""})
 
     if args.csv:
-        campos = ["url_a", "url_b", "score_pagina", "score_titulo", "secao_a", "secao_b", "score_secao",
-                  "score_bruto"]
+        campos = ["url_a", "url_b", "page_score", "title_score", "section_a", "section_b", "section_score",
+                  "raw_score"]
         if sem is not None:
-            campos.append("score_semantico")
+            campos.append("semantic_score")
         with open(args.csv, "w", encoding="utf-8", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=campos, extrasaction="ignore")
             w.writeheader()
             w.writerows(linhas)
-        print(f"CSV: {args.csv} ({len(linhas)} linha(s))")
+        print(f"CSV: {args.csv} ({len(linhas)} row(s))")
     if args.json:
         saida = {
-            "origem": origem,
-            "parametros": {k: v for k, v in vars(args).items() if k not in ("csv", "json")},
-            "paginas": [{"url": p.url, "titulo": p.titulo, "h1": p.h1, "palavras_corpo": p.palavras_brutas,
-                         "palavras_sem_boilerplate": p.palavras_finais, "secoes": [h for h, _ in p.secoes]}
+            "source": origem,
+            "parameters": {k: v for k, v in vars(args).items() if k not in ("csv", "json")},
+            "pages": [{"url": p.url, "title": p.titulo, "h1": p.h1, "body_words": p.palavras_brutas,
+                         "words_without_boilerplate": p.palavras_finais, "sections": [h for h, _ in p.secoes]}
                         for p in paginas],
-            "fora_por_corpo_vazio": [p.url for p in curtas],
-            "pouco_texto_proprio": [p.url for p in pouco_proprio],
-            "boilerplate_removido": [{"paginas": c, "trecho": t} for c, t in removidos[:50]],
-            "secoes_em_quase_todas_as_paginas": [{"paginas": c, "heading": h} for c, h in secoes_sitewide],
-            "pares": linhas,
-            "falhas": [{"url": u, "erro": e} for u, e in cli.erros],
+            "excluded_empty_body": [p.url for p in curtas],
+            "low_unique_text": [p.url for p in pouco_proprio],
+            "boilerplate_removed": [{"pages": c, "passage": t} for c, t in removidos[:50]],
+            "sitewide_sections": [{"pages": c, "heading": h} for c, h in secoes_sitewide],
+            "pairs": linhas,
+            "failures": [{"url": u, "error": e} for u, e in cli.erros],
         }
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(saida, fh, ensure_ascii=False, indent=2)

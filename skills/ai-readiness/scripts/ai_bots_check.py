@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ai-bots-check — confere um robots.txt colado contra a lista de bots de IA
-conhecidos (ai_bots.json) e diz, por bot, se ele está liberado, bloqueado ou
-sem regra explícita.
+ai-bots-check: checks a robots.txt against the list of known AI bots
+(ai_bots.json) and tells, for each bot, whether it is allowed, blocked or has
+no explicit rule.
 
-O QUE FAZ
-    Faz o parsing simples de blocos `User-agent:` / `Disallow:` / `Allow:`
-    de um robots.txt e, para cada bot da lista, calcula se o caminho testado
-    (padrão: `/`) está bloqueado, considerando também o bloco `User-agent: *`
-    quando o bot não tem bloco próprio.
+WHAT IT DOES
+    Parses the `User-agent:` / `Disallow:` / `Allow:` blocks of a robots.txt
+    and, for each bot in the list, works out whether the tested path
+    (default: `/`) is blocked, falling back to the `User-agent: *` block when
+    the bot has no block of its own.
 
-USO
+USAGE
     python ai_bots_check.py robots.txt
-    python ai_bots_check.py robots.txt --caminho /blog/
-    python ai_bots_check.py robots.txt --categoria busca
-    curl -s https://exemplo.com/robots.txt | python ai_bots_check.py -
+    python ai_bots_check.py robots.txt --path /blog/
+    python ai_bots_check.py robots.txt --category search
+    curl -s https://example.com/robots.txt | python ai_bots_check.py -
 
-LIMITAÇÕES
-    Parsing simples: cobre `Disallow`/`Allow` por prefixo de caminho, não
-    trata wildcard (`*`) nem `$` de fim de string do jeito completo do
-    protocolo. Para robots.txt com regras complexas, confira o resultado
-    manualmente.
+LIMITATIONS
+    Simple parsing: covers `Disallow`/`Allow` by path prefix and does not
+    handle the wildcard (`*`) or the end-of-string `$` the way the full
+    protocol does. For a robots.txt with complex rules, check the result by
+    hand.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença do código: MIT. Licença dos dados (ai_bots.json): CC BY 4.0.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+Code license: MIT. Data license (ai_bots.json): CC BY 4.0.
 """
 from __future__ import annotations
 
@@ -33,16 +33,17 @@ import json
 import os
 import sys
 
-
+# Values of the "categoria" field in ai_bots.json
+CATEGORIES = {"search": "busca", "training": "treinamento", "other": "outros"}
 def carrega_bots(caminho: str) -> dict:
     with open(caminho, encoding="utf-8") as fh:
         return json.load(fh)
 
 
 def parseia_robots(texto: str) -> dict[str, dict[str, list[str]]]:
-    """Agrupa User-agent conforme o protocolo: linhas User-agent consecutivas
-    formam um único grupo, que vale para todas até a próxima linha
-    User-agent depois de pelo menos uma regra (Disallow/Allow)."""
+    """Groups User-agent as the protocol says: consecutive User-agent lines
+    form one group, valid for all of them until the next User-agent line that
+    comes after at least one rule (Disallow/Allow)."""
     blocos: dict[str, dict[str, list[str]]] = {}
     agentes_atuais: list[str] = []
     grupo_com_regra = False
@@ -57,7 +58,7 @@ def parseia_robots(texto: str) -> dict[str, dict[str, list[str]]]:
             if grupo_com_regra:
                 agentes_atuais = []
                 grupo_com_regra = False
-            valor = valor.lower()  # o protocolo não diferencia maiúsculas no User-agent
+            valor = valor.lower()  # the protocol is case-insensitive for User-agent
             agentes_atuais.append(valor)
             blocos.setdefault(valor, {"disallow": [], "allow": []})
         elif campo == "disallow" and agentes_atuais:
@@ -74,7 +75,7 @@ def parseia_robots(texto: str) -> dict[str, dict[str, list[str]]]:
 
 
 def bloqueado(regras: dict[str, list[str]], caminho: str) -> bool | None:
-    """True = bloqueado, False = liberado, None = sem regra que bata."""
+    """True = blocked, False = allowed, None = no matching rule."""
     melhor_allow = max((len(p) for p in regras["allow"] if caminho.startswith(p)), default=-1)
     melhor_disallow = max((len(p) for p in regras["disallow"] if caminho.startswith(p)), default=-1)
     if melhor_allow < 0 and melhor_disallow < 0:
@@ -85,29 +86,30 @@ def bloqueado(regras: dict[str, list[str]], caminho: str) -> bool | None:
 def avalia(bot_ua: str, blocos: dict[str, dict[str, list[str]]], caminho: str) -> str:
     if bot_ua.lower() in blocos:
         resultado = bloqueado(blocos[bot_ua.lower()], caminho)
-        origem = f"bloco próprio ({bot_ua})"
+        origem = f"own block ({bot_ua})"
     elif "*" in blocos:
         resultado = bloqueado(blocos["*"], caminho)
-        origem = "bloco User-agent: *"
+        origem = "User-agent: * block"
     else:
-        return "sem regra (nenhum bloco User-agent: * nem próprio)"
+        return "no rule (no User-agent: * block and no block of its own)"
     if resultado is True:
-        return f"BLOQUEADO — {origem}"
+        return f"BLOCKED ({origem})"
     if resultado is False:
-        return f"liberado — {origem}"
-    return f"sem regra que bata em {caminho} ({origem})"
+        return f"allowed ({origem})"
+    return f"no rule matching {caminho} ({origem})"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Confere um robots.txt contra a lista de bots de IA conhecidos."
+        description="Check a robots.txt against the list of known AI bots."
     )
-    ap.add_argument("robots", help="caminho do robots.txt, ou '-' para ler da entrada padrão")
-    ap.add_argument("--caminho", default="/", help="caminho a testar (padrão: /)")
-    ap.add_argument("--categoria", choices=["busca", "treinamento", "outros"], default="",
-                     help="filtra por categoria (padrão: mostra todas)")
+    ap.add_argument("robots", help="path of the robots.txt, or '-' to read standard input")
+    ap.add_argument("--path", "--caminho", dest="caminho", metavar="PATH", default="/", help="path to test (default: /)")
+    ap.add_argument("--category", "--categoria", dest="categoria", default="",
+                     choices=[*CATEGORIES, *CATEGORIES.values()], metavar="{search,training,other}",
+                     help="filter by category (default: show all)")
     ap.add_argument("--bots-json", default=os.path.join(os.path.dirname(__file__), "ai_bots.json"),
-                     help="caminho do ai_bots.json (padrão: o deste repositório)")
+                     help="path of ai_bots.json (default: the one next to the script)")
     args = ap.parse_args()
 
     dados = carrega_bots(args.bots_json)
@@ -116,11 +118,12 @@ def main() -> None:
 
     bots = dados["bots"]
     if args.categoria:
-        bots = [b for b in bots if b["categoria"] == args.categoria]
+        chosen = CATEGORIES.get(args.categoria, args.categoria)
+        bots = [b for b in bots if b["categoria"] == chosen]
 
-    print(f"\n=== ai-bots-check: {args.robots} (caminho testado: {args.caminho}) ===\n")
-    for categoria, rotulo in (("busca", "BUSCA COM IA"), ("treinamento", "TREINAMENTO E COLETA"),
-                              ("outros", "OUTRA FINALIDADE")):
+    print(f"\n=== ai-bots-check: {args.robots} (tested path: {args.caminho}) ===\n")
+    for categoria, rotulo in (("busca", "AI SEARCH"), ("treinamento", "TRAINING AND COLLECTION"),
+                              ("outros", "OTHER PURPOSE")):
         do_grupo = [b for b in bots if b["categoria"] == categoria]
         if not do_grupo:
             continue
@@ -129,9 +132,9 @@ def main() -> None:
             status = avalia(bot["user_agent"], blocos, args.caminho)
             marca = ""
             if bot.get("tipo") == "token":
-                marca = " [só robots.txt, não faz visita]"
+                marca = " [robots.txt only, never visits]"
             elif bot.get("papel") == "nao_confirmado":
-                marca = " [sem página oficial]"
+                marca = " [no official page]"
             print(f"  {bot['user_agent']:<24} {bot['produto']:<32} {status}{marca}")
         print()
 

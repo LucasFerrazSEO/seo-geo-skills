@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""qr_html.py — relatórios em HTML (página e site), arquivo único, sem dependência externa."""
+"""qr_html.py: HTML reports (page and site), single file, no external dependency."""
 import re
 from html import escape as e
 from urllib.parse import urlparse
@@ -37,7 +37,7 @@ footer{color:var(--mut);font-size:.85rem;margin-top:24px}
 
 
 def _doc(titulo, corpo):
-    return ("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
+    return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
             "<title>%s</title><style>%s</style></head><body><main>%s</main></body></html>" % (e(titulo), CSS, corpo))
 
@@ -66,74 +66,74 @@ def _barra(v, mx):
 
 
 def _sn(v):
-    return "<span class=\"tag %s\">%s</span>" % (("bom", "sim") if v else ("med", "não"))
+    return "<span class=\"tag %s\">%s</span>" % (("bom", "yes") if v else ("med", "no"))
 
 
 def pagina(f, n):
-    i = n["pq_indice"]
-    topo = ("<p class=\"mut\">Diagnóstico pelas Search Quality Rater Guidelines (versão de 11/09/2025)</p>"
-            "<h1>%s</h1><p><a href=\"%s\">%s</a></p><p class=\"mut\">Coleta em %s · locale %s · %s · %s</p>" % (
-                e(f.get("titulo") or f["url"]), e(f["url"]), e(f["url"]), e(str(f.get("coletado"))), e(f["locale"]),
-                e(n["tipo"]), e(n["ymyl"])))
+    i = n["pq_index"]
+    topo = ("<p class=\"mut\">Assessment by the Search Quality Rater Guidelines (version of 11 September 2025)</p>"
+            "<h1>%s</h1><p><a href=\"%s\">%s</a></p><p class=\"mut\">Collected on %s · locale %s · %s · %s</p>" % (
+                e(f.get("title") or f["url"]), e(f["url"]), e(f["url"]), e(str(f.get("collected"))), e(f["locale"]),
+                e(n["type"]), e(n["ymyl"])))
     cards = "<div class=\"card\"><div class=\"mut\">Page Quality</div><div class=\"nota\">%s</div>%s</div>" % (
         e(n["pq"]), _escala(G.PQ, i))
     if n.get("nm"):
-        cards += ("<div class=\"card\"><div class=\"mut\">Needs Met para “%s”</div><div class=\"nota\">%s</div>%s"
-                  "<p class=\"mut\">Intenção lida: %s</p></div>" % (e(n["query"]), e(n["nm"]), _escala(G.NM, n["nm_indice"]), e(n["intencao"])))
-    cards += "<div class=\"card\"><div class=\"mut\">Reputação fora do site</div><div class=\"nota\" style=\"font-size:1.4rem\">%s</div>%s</div>" % (
-        e(n["reputacao"].replace("-", " ")), "<p class=\"mut\">%s</p>" % e(n.get("reputacao_fontes") or "") if n.get("reputacao_fontes") else "")
+        cards += ("<div class=\"card\"><div class=\"mut\">Needs Met for “%s”</div><div class=\"nota\">%s</div>%s"
+                  "<p class=\"mut\">Intent read: %s</p></div>" % (e(n["query"]), e(n["nm"]), _escala(G.NM, n["nm_index"]), e(n["intent"])))
+    cards += "<div class=\"card\"><div class=\"mut\">Reputation outside the site</div><div class=\"nota\" style=\"font-size:1.4rem\">%s</div>%s</div>" % (
+        e(n["reputation"].replace("-", " ")), "<p class=\"mut\">%s</p>" % e(n.get("reputation_sources") or "") if n.get("reputation_sources") else "")
     h = [topo, "<div class=\"grid\">%s</div>" % cards,
-         _lista("Por que esta nota", n["motivos"] + n["regras"], _classe_pq(i)),
-         _lista("Needs Met: ajustes pelas regras", n.get("nm_motivos"), "med"),
-         _lista("Forças", n["forcas"], "bom"),
-         _lista("Suspeitas não confirmadas (seguram a nota)", n["suspeitas"], "med"),
-         _lista("Alertas do código", n["pre"]["alertas"], "med"),
-         _lista("Confirmar à mão", n["confirmar"])]
+         _lista("Why this rating", n["reasons"] + n["rules"], _classe_pq(i)),
+         _lista("Needs Met: adjustments by the rules", n.get("nm_reasons"), "med"),
+         _lista("Strengths", n["strengths"], "bom"),
+         _lista("Unconfirmed suspicions (they hold the rating down)", n["suspicions"], "med"),
+         _lista("Code alerts", n["code_check"]["alerts"], "med"),
+         _lista("Confirm by hand", n["confirm"])]
 
     lin = []
-    for k, (v, ok) in n["respostas"]["r"].items():
+    for k, (v, ok) in n["answers"]["r"].items():
         if k in R.ESCALAS:
             rot, mx, sec = R.ESCALAS[k]
-            lin.append("<tr><td>%s</td><td>%s%d de %d</td><td>%s</td><td class=\"mut\">%s</td></tr>" % (
+            lin.append("<tr><td>%s</td><td>%s%d of %d</td><td>%s</td><td class=\"mut\">%s</td></tr>" % (
                 e(rot), _barra(v, mx), v, mx, _sn(ok), e(sec)))
-    for c, ok in n["respostas"]["fl"].items():
-        lin.append("<tr><td>Flag: %s</td><td><span class=\"tag ruim\">marcada</span></td><td>%s</td><td class=\"mut\">%s</td></tr>" % (
+    for c, ok in n["answers"]["fl"].items():
+        lin.append("<tr><td>Flag: %s</td><td><span class=\"tag ruim\">marked</span></td><td>%s</td><td class=\"mut\">%s</td></tr>" % (
             e(R.FLAGS[c][0]), _sn(ok), e(R.FLAGS[c][2])))
-    h.append("<section class=\"card\"><h2>Respostas do rubric</h2><div class=\"tw\"><table><thead><tr><th>Critério</th>"
-             "<th>Nível</th><th>Leitura firme</th><th>Seção das QRG</th></tr></thead><tbody>%s</tbody></table></div>%s</section>" % (
-                 "".join(lin), ("<p class=\"mut\">Notas do julgamento: %s</p>" % e(n["respostas"]["nota"])) if n["respostas"].get("nota") else ""))
+    h.append("<section class=\"card\"><h2>Rubric answers</h2><div class=\"tw\"><table><thead><tr><th>Criterion</th>"
+             "<th>Level</th><th>Firm reading</th><th>QRG section</th></tr></thead><tbody>%s</tbody></table></div>%s</section>" % (
+                 "".join(lin), ("<p class=\"mut\">Judgement notes: %s</p>" % e(n["answers"]["note"])) if n["answers"].get("note") else ""))
 
-    if n["afirmacoes"]:
-        rot = [("bom", "sustentada ou plausível"), ("med", "sem como conferir, pode desinformar"), ("ruim", "provavelmente falsa ou vencida")]
-        h.append("<section class=\"card\"><h2>Afirmações conferidas uma a uma</h2><div class=\"tw\"><table><thead><tr><th>Afirmação</th>"
-                 "<th>Leitura</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
+    if n["claims"]:
+        rot = [("bom", "supported or plausible"), ("med", "cannot be checked, may misinform"), ("ruim", "probably false or outdated")]
+        h.append("<section class=\"card\"><h2>Claims checked one by one</h2><div class=\"tw\"><table><thead><tr><th>Claim</th>"
+                 "<th>Reading</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
                      "<tr><td>%s</td><td><span class=\"tag %s\">%s</span></td></tr>" % (e(a["t"]), rot[a["v"]][0], rot[a["v"]][1])
-                     for a in sorted(n["afirmacoes"], key=lambda a: -a["v"])))
+                     for a in sorted(n["claims"], key=lambda a: -a["v"])))
 
-    r, d, lk, an = f["resp"], f["datas"], f["links"], f["anuncios"]
-    fatos = [("Status e HTTPS", "%s · HTTPS %s" % (f["status"], "sim" if f["https"] else "não")),
-             ("Cache na coleta", "%s, age %s" % (f["cache"]["cf"] or "n/d", f["cache"]["age"] or "n/d")),
-             ("Palavras do conteúdo principal", "%d (%d%% do texto da página)" % (f["palavras_mc"], round(100 * f["mc_ratio"]))),
-             ("Idioma do conteúdo", str(f["idioma"]["lang"])),
-             ("Autor", (f["autor"] or "não encontrado") + (" (com página de autor)" if f["link_autor"] else "")),
-             ("Publicado e modificado", "%s · %s" % (d["publicado"] or "n/d", d["modificado"] or "n/d")),
-             ("Links externos", "%d em %d domínios, %d fonte forte" % (lk["externos"], lk["dominios_ext"], lk["fontes_fortes"])),
-             ("Anúncios", "%d rede, %d slot, %d link de afiliado ou patrocinado" % (len(an["redes"]), an["slots"], lk["afiliados"] + lk["patrocinados"])),
-             ("Organização no schema", "%s · %d sameAs" % (f["schema"]["org"] or "n/d", f["schema"]["same_as"]))]
-    nomes = [("sobre", "Sobre"), ("contato", "Contato"), ("privacidade", "Privacidade"), ("termos", "Termos"),
-             ("editorial", "Política editorial"), ("troca_frete", "Troca e frete"), ("email", "E-mail"), ("telefone", "Telefone"),
-             ("whatsapp", "WhatsApp"), ("cnpj", "CNPJ"), ("endereco_schema", "Endereço"), ("conselho", "Registro em conselho")]
-    h.append("<section class=\"card\"><h2>Fatos medidos por código</h2><div class=\"tw\"><table><tbody>%s</tbody></table></div>"
+    r, d, lk, an = f["site_info"], f["dates"], f["links"], f["ads"]
+    fatos = [("Status and HTTPS", "%s · HTTPS %s" % (f["status"], "yes" if f["https"] else "no")),
+             ("Cache at collection", "%s, age %s" % (f["cache"]["cf"] or "n/d", f["cache"]["age"] or "n/d")),
+             ("Main Content words", "%d (%d%% of the page text)" % (f["mc_words"], round(100 * f["mc_ratio"]))),
+             ("Content language", str(f["language"]["lang"])),
+             ("Author", (f["author"] or "not found") + (" (with author page)" if f["author_link"] else "")),
+             ("Published and modified", "%s · %s" % (d["published"] or "n/d", d["modified"] or "n/d")),
+             ("External links", "%d on %d domain(s), %d strong source(s)" % (lk["external"], lk["external_domains"], lk["strong_sources"])),
+             ("Ads", "%d network(s), %d slot(s), %d affiliate or sponsored link(s)" % (len(an["networks"]), an["slots"], lk["affiliate"] + lk["sponsored"])),
+             ("Organization in schema", "%s · %d sameAs" % (f["schema"]["org"] or "n/d", f["schema"]["same_as"]))]
+    nomes = [("about", "About"), ("contact", "Contact"), ("privacy", "Privacy"), ("terms", "Terms"),
+             ("editorial", "Editorial policy"), ("returns_shipping", "Returns and shipping"), ("email", "E-mail"), ("phone", "Phone"),
+             ("whatsapp", "WhatsApp"), ("cnpj", "CNPJ (Brazilian company number)"), ("address_schema", "Address"), ("professional_license", "Professional license")]
+    h.append("<section class=\"card\"><h2>Facts measured by code</h2><div class=\"tw\"><table><tbody>%s</tbody></table></div>"
              "<p style=\"margin-top:14px\">%s</p></section>" % (
                  "".join("<tr><th>%s</th><td>%s</td></tr>" % (e(a), e(b)) for a, b in fatos),
-                 # troca e frete só vale para loja e registro em conselho só para profissão regulamentada:
-                 # ausentes, não aparecem (não são falta em site de outro tipo)
-                 " ".join("<span class=\"tag %s\">%s: %s</span>" % ("bom" if r.get(k) else "med", e(t), "sim" if r.get(k) else "não")
-                          for k, t in nomes if r.get(k) or k not in ("conselho", "troca_frete"))))
-    h.append("<section class=\"card\"><h2>Pesquisa de reputação: buscas a rodar</h2><ul>%s</ul></section>" % "".join(
+                 # returns and shipping only applies to stores and a professional license only to regulated professions:
+                 # when absent they are not shown (they are not a fault on other types of site)
+                 " ".join("<span class=\"tag %s\">%s: %s</span>" % ("bom" if r.get(k) else "med", e(t), "yes" if r.get(k) else "no")
+                          for k, t in nomes if r.get(k) or k not in ("professional_license", "returns_shipping"))))
+    h.append("<section class=\"card\"><h2>Reputation research: searches to run</h2><ul>%s</ul></section>" % "".join(
         "<li><code>%s</code></li>" % e(b) for b in G.buscas_reputacao(f)))
-    h.append("<footer>%s</footer>" % e(n["aviso"]))
-    return _doc("Quality Rater: " + (f.get("titulo") or f["url"]), "".join(h))
+    h.append("<footer>%s</footer>" % e(n["notice"]))
+    return _doc("Quality Rater: " + (f.get("title") or f["url"]), "".join(h))
 
 
 def site(linhas, rep, idx):
@@ -143,36 +143,36 @@ def site(linhas, rep, idx):
         dist[n["pq"]] = dist.get(n["pq"], 0) + 1
     dom = urlparse(linhas[0][1]["url"]).netloc if linhas else ""
     mx = max(dist.values() or [1])
-    h = ["<p class=\"mut\">Diagnóstico pelas Search Quality Rater Guidelines (versão de 11/09/2025)</p><h1>Site %s</h1>" % e(dom),
-         "<div class=\"grid\"><div class=\"card\"><div class=\"mut\">Páginas coletadas</div><div class=\"nota\">%d</div></div>"
-         "<div class=\"card\"><div class=\"mut\">Julgadas pelo rubric</div><div class=\"nota\">%d</div></div>"
-         "<div class=\"card\"><div class=\"mut\">Reputação fora do site</div><div class=\"nota\" style=\"font-size:1.4rem\">%s</div></div></div>" % (
-             len(linhas), len(julg), e((rep or {}).get("nivel", "não pesquisada").replace("-", " ")))]
+    h = ["<p class=\"mut\">Assessment by the Search Quality Rater Guidelines (version of 11 September 2025)</p><h1>Site %s</h1>" % e(dom),
+         "<div class=\"grid\"><div class=\"card\"><div class=\"mut\">Pages collected</div><div class=\"nota\">%d</div></div>"
+         "<div class=\"card\"><div class=\"mut\">Judged by the rubric</div><div class=\"nota\">%d</div></div>"
+         "<div class=\"card\"><div class=\"mut\">Reputation outside the site</div><div class=\"nota\" style=\"font-size:1.4rem\">%s</div></div></div>" % (
+             len(linhas), len(julg), e((rep or {}).get("level", "not researched").replace("-", " ")))]
     if dist:
-        h.append("<section class=\"card\"><h2>Distribuição de Page Quality (páginas julgadas)</h2><div class=\"tw\"><table><tbody>%s</tbody></table></div></section>" % "".join(
+        h.append("<section class=\"card\"><h2>Page Quality distribution (judged pages)</h2><div class=\"tw\"><table><tbody>%s</tbody></table></div></section>" % "".join(
             "<tr><th style=\"width:110px\">%s</th><td><div style=\"background:var(--ac);height:14px;border-radius:4px;width:%d%%;min-width:6px;display:inline-block;vertical-align:middle\"></div> %d</td></tr>" % (
-                e(p), round(100 * dist[p] / mx), dist[p]) for p in G.PQ + ["sem nota"] if p in dist))
-        h.append("<section class=\"card\"><h2>Páginas julgadas, da pior para a melhor</h2><div class=\"tw\"><table><thead><tr><th>Nota</th><th>Página</th>"
-                 "<th>Motivo principal</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
-                     "<tr><td><span class=\"tag %s\">%s</span></td><td><a href=\"p/%03d/relatorio.html\">%s</a></td><td>%s</td></tr>" % (
-                         _classe_pq(n["pq_indice"]), e(n["pq"]), i, e(urlparse(f["url"]).path or "/"),
-                         e((n["motivos"] or n["suspeitas"] or n["regras"] or [""])[0]))
-                     for i, f, n in sorted(julg, key=lambda x: (x[2]["pq_indice"] is None, x[2]["pq_indice"] or 0))))
+                e(p), round(100 * dist[p] / mx), dist[p]) for p in G.PQ + ["no rating"] if p in dist))
+        h.append("<section class=\"card\"><h2>Judged pages, from worst to best</h2><div class=\"tw\"><table><thead><tr><th>Rating</th><th>Page</th>"
+                 "<th>Main reason</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
+                     "<tr><td><span class=\"tag %s\">%s</span></td><td><a href=\"p/%03d/report.html\">%s</a></td><td>%s</td></tr>" % (
+                         _classe_pq(n["pq_index"]), e(n["pq"]), i, e(urlparse(f["url"]).path or "/"),
+                         e((n["reasons"] or n["suspicions"] or n["rules"] or [""])[0]))
+                     for i, f, n in sorted(julg, key=lambda x: (x[2]["pq_index"] is None, x[2]["pq_index"] or 0))))
     cont, risco = {}, []
     for i, f, _ in linhas:
         p = G.pre_nota(f)
-        risco.append((p["risco"], i, f, p))
-        for a in p["alertas"]:
-            a = re.sub(r"\d+% igual ao da página \d+", "quase igual a outra página", a)
+        risco.append((p["risk"], i, f, p))
+        for a in p["alerts"]:
+            a = re.sub(r"\d+% identical to page \d+", "nearly identical to another page", a)
             cont[a] = cont.get(a, 0) + 1
     if cont:
-        h.append("<section class=\"card\"><h2>Alertas do código em todo o site</h2><div class=\"tw\"><table><thead><tr><th>Alerta</th><th>Páginas</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
+        h.append("<section class=\"card\"><h2>Code alerts across the site</h2><div class=\"tw\"><table><thead><tr><th>Alert</th><th>Pages</th></tr></thead><tbody>%s</tbody></table></div></section>" % "".join(
             "<tr><td>%s</td><td>%d</td></tr>" % (e(a), c) for a, c in sorted(cont.items(), key=lambda x: -x[1])))
-    h.append("<section class=\"card\"><h2>Todas as páginas, por risco medido pelo código</h2><div class=\"tw\"><table><thead><tr><th>Risco</th><th>Página</th>"
-             "<th>Palavras</th><th>Alertas</th></tr></thead><tbody>%s</tbody></table></div><p class=\"mut\">O risco serve só para escolher o que julgar. Não é nota.</p></section>" % "".join(
+    h.append("<section class=\"card\"><h2>All pages, by risk measured by code</h2><div class=\"tw\"><table><thead><tr><th>Risk</th><th>Page</th>"
+             "<th>Words</th><th>Alerts</th></tr></thead><tbody>%s</tbody></table></div><p class=\"mut\">The risk only helps to choose what to judge. It is not a rating.</p></section>" % "".join(
                  "<tr><td><span class=\"tag %s\">%s</span></td><td><a href=\"%s\">%s</a></td><td>%d</td><td>%s</td></tr>" % (
-                     "bom" if p["risco"] == 0 else "med" if p["risco"] <= 4 else "ruim", e(p["rotulo"]), e(f["url"]),
-                     e(urlparse(f["url"]).path or "/"), f["palavras_mc"], e("; ".join(p["alertas"])))
+                     "bom" if p["risk"] == 0 else "med" if p["risk"] <= 4 else "ruim", e(p["label"]), e(f["url"]),
+                     e(urlparse(f["url"]).path or "/"), f["mc_words"], e("; ".join(p["alerts"])))
                  for _, i, f, p in sorted(risco, key=lambda x: -x[0])))
     h.append("<footer>%s</footer>" % e(G.AVISO))
     return _doc("Quality Rater: site " + dom, "".join(h))

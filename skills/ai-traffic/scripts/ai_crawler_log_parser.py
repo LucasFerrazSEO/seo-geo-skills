@@ -1,36 +1,35 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ai-crawler-log-parser — lê um log de servidor (formato common/combined,
-Apache ou Nginx) e mostra quantas vezes cada bot de IA conhecido bateu no
-site: quantidade de hits, primeiro e último acesso, e uma amostra dos
-caminhos visitados.
+ai-crawler-log-parser: reads a server log (common/combined format, Apache or
+Nginx) and shows how many times each known AI bot hit the site: number of
+hits, first and last access, and a sample of the paths visited.
 
-O QUE FAZ
-    Faz o parsing de linhas no formato combined log
-    (`IP - - [data] "MÉTODO caminho PROTOCOLO" status tamanho "referer" "user-agent"`),
-    extrai o user agent de cada linha e cruza com a lista de bots de IA
-    conhecidos (`ai_bots.json`, mesma fonte do repositório ai-bots-list).
-    O resultado é prova de LEITURA (o bot passou pelo site), nunca prova de
-    citação — se a IA usou o conteúdo em uma resposta, isso não aparece em
-    log nenhum.
+WHAT IT DOES
+    Parses lines in the combined log format
+    (`IP - - [date] "METHOD path PROTOCOL" status size "referer" "user-agent"`),
+    takes the user agent of each line and matches it against the list of
+    known AI bots (`ai_bots.json`, same source as the ai-bots-list
+    repository). The result is proof of READING (the bot visited the site),
+    never proof of citation: whether the AI used the content in an answer
+    does not show up in any log.
 
-USO
+USAGE
     python ai_crawler_log_parser.py access.log
-    python ai_crawler_log_parser.py access.log --categoria busca
-    python ai_crawler_log_parser.py access.log --caminho-contem /blog/
-    python ai_crawler_log_parser.py access.log --bots-json outro-ai_bots.json
+    python ai_crawler_log_parser.py access.log --category search
+    python ai_crawler_log_parser.py access.log --path-contains /blog/
+    python ai_crawler_log_parser.py access.log --bots-json other-ai_bots.json
     zcat access.log.gz | python ai_crawler_log_parser.py -
 
-LIMITAÇÕES
-    Cobre o formato combined log padrão (Apache/Nginx). Log em formato
-    diferente (JSON estruturado, CloudFront, Cloudflare Logpush) precisa ser
-    convertido antes. Detecção de bot é por substring do user agent
-    declarado — um cliente mal-intencionado pode forjar esse cabeçalho;
-    isso não é verificação de IP/ASN.
+LIMITATIONS
+    Covers the standard combined log format (Apache/Nginx). A log in another
+    format (structured JSON, CloudFront, Cloudflare Logpush) has to be
+    converted first. Bots are detected by substring of the declared user
+    agent: a malicious client can forge that header, and this is not an
+    IP/ASN verification.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença do código: MIT. Licença dos dados (ai_bots.json): CC BY 4.0.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+Code license: MIT. Data license (ai_bots.json): CC BY 4.0.
 """
 from __future__ import annotations
 
@@ -47,7 +46,8 @@ LINHA_LOG = re.compile(
     r'(?P<status>\d{3}) (?P<tamanho>\S+) '
     r'"(?P<referer>[^"]*)" "(?P<ua>[^"]*)"'
 )
-
+# Values of the "categoria" field in ai_bots.json
+CATEGORIES = {"search": "busca", "training": "treinamento", "other": "outros"}
 
 def carrega_bots(caminho: str) -> list[dict]:
     with open(caminho, encoding="utf-8") as fh:
@@ -57,7 +57,7 @@ def carrega_bots(caminho: str) -> list[dict]:
 def identifica_bot(user_agent: str, bots: list[dict]) -> dict | None:
     ua = user_agent.lower()
     for bot in bots:
-        # Token de robots.txt (Google-Extended, Applebot-Extended) não faz visita.
+        # A robots.txt token (Google-Extended, Applebot-Extended) never visits.
         if bot.get("tipo") != "token" and bot["user_agent"].lower() in ua:
             return bot
     return None
@@ -65,21 +65,24 @@ def identifica_bot(user_agent: str, bots: list[dict]) -> dict | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Classifica hits de log de servidor por bot de IA conhecido."
+        description="Classify server log hits by known AI bot."
     )
-    ap.add_argument("log", help="arquivo de log (formato combined), ou '-' para entrada padrão")
-    ap.add_argument("--categoria", choices=["busca", "treinamento", "outros"], default="",
-                     help="filtra por categoria (padrão: mostra todas)")
-    ap.add_argument("--caminho-contem", default="",
-                     help="só conta hits cujo caminho contém esta substring (ex.: /blog/)")
-    ap.add_argument("--amostra", type=int, default=3, help="quantos caminhos de amostra mostrar por bot (padrão 3)")
+    ap.add_argument("log", help="log file (combined format), or '-' for standard input")
+    ap.add_argument("--category", "--categoria", dest="categoria", default="",
+                     choices=[*CATEGORIES, *CATEGORIES.values()], metavar="{search,training,other}",
+                     help="filter by category (default: show all)")
+    ap.add_argument("--path-contains", "--caminho-contem", dest="caminho_contem", metavar="TEXT", default="",
+                     help="only count hits whose path contains this substring (e.g. /blog/)")
+    ap.add_argument("--samples", "--amostra", dest="amostra", metavar="N", type=int, default=3,
+                     help="how many sample paths to show per bot (default 3)")
     ap.add_argument("--bots-json", default=os.path.join(os.path.dirname(__file__), "ai_bots.json"),
-                     help="caminho do ai_bots.json (padrão: a cópia deste repositório)")
+                     help="path of ai_bots.json (default: the one next to the script)")
     args = ap.parse_args()
 
     bots = carrega_bots(args.bots_json)
     if args.categoria:
-        bots = [b for b in bots if b["categoria"] == args.categoria]
+        chosen = CATEGORIES.get(args.categoria, args.categoria)
+        bots = [b for b in bots if b["categoria"] == chosen]
 
     contagem: dict[str, int] = defaultdict(int)
     primeiro: dict[str, str] = {}
@@ -109,14 +112,14 @@ def main() -> None:
                 caminhos[ua].append(m.group("caminho"))
 
     print(f"\n=== ai-crawler-log-parser: {args.log} ===")
-    print(f"{linhas_lidas} linha(s) lida(s), {linhas_sem_match} fora do formato combined log\n")
+    print(f"{linhas_lidas} line(s) read, {linhas_sem_match} not in the combined log format\n")
 
     if not contagem:
-        print("Nenhum bot de IA conhecido encontrado no log.")
+        print("No known AI bot found in the log.")
         return
 
-    for categoria, rotulo in (("busca", "BUSCA COM IA"), ("treinamento", "TREINAMENTO E COLETA"),
-                              ("outros", "OUTRA FINALIDADE")):
+    for categoria, rotulo in (("busca", "AI SEARCH"), ("treinamento", "TRAINING AND COLLECTION"),
+                              ("outros", "OTHER PURPOSE")):
         do_grupo = [b for b in bots if b["categoria"] == categoria and b["user_agent"] in contagem]
         if not do_grupo:
             continue
@@ -129,7 +132,7 @@ def main() -> None:
                 print(f"      {c}")
         print()
 
-    print("(Prova de leitura pelo bot, não prova de citação em uma resposta de IA.)")
+    print("(Proof that the bot read the page, not proof of citation in an AI answer.)")
 
 
 if __name__ == "__main__":

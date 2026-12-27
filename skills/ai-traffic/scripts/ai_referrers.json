@@ -7,7 +7,7 @@
     "gemini":     [{"domain": "gemini.google.com"}, {"domain": "bard.google.com"}],
     "claude":     [{"domain": "claude.ai"}],
     "copilot":    [{"domain": "copilot.microsoft.com"}, {"domain": "edgeservices.bing.com"}],
-    "outra-ia":   [
+    "other-ai":   [
       {"domain": "you.com"},
       {"domain": "phind.com"},
       {"domain": "poe.com"},

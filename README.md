@@ -71,11 +71,11 @@ cd skills/topical-map && python -m topicalmap validate templates/topical-map.jso
 
 ## Language
 
-`SKILL.md` files are in English. Script messages and the quality rater report are in Brazilian Portuguese; the agent reports to you in your language. The heuristics of `pt-br-prose-lint` and the filler lists of `geo-lint` are specific to Portuguese. The data of `ai-visibility-measure`, `brazil-compliance`, `local-seo`, `international-seo` and `backlink-types` is in English, Portuguese and Spanish. The checklists of `website-checklists` are in Brazilian Portuguese and its templates in the three languages.
+`SKILL.md` files are in English. Script messages, `--help`, exported files and the quality rater report are in English; the agent reports to you in your language. The Portuguese option names of the source repositories also work, as aliases. The heuristics of `pt-br-prose-lint` and the filler lists of `geo-lint` are specific to Portuguese. The data of `ai-visibility-measure`, `brazil-compliance`, `local-seo`, `international-seo` and `backlink-types` is in English, Portuguese and Spanish. The checklists of `website-checklists` are in Brazilian Portuguese and its templates in the three languages.
 
 ## Where the scripts and data come from
 
-The scripts and datasets are pinned copies from 39 open repositories by the same author, each with full documentation: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). The exception is `quality-rater`, published here first. This plugin changes by release. See [CHANGELOG.md](CHANGELOG.md).
+The scripts and datasets come from 39 open repositories by the same author, each with full documentation: [github.com/LucasFerrazSEO](https://github.com/LucasFerrazSEO). In this plugin the scripts have their output in English; checks and thresholds are the same as in the source repositories. The exception is `quality-rater`, published here first. This plugin changes by release. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Tests
 

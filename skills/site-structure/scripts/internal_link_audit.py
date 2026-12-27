@@ -1,55 +1,53 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-internal-link-audit — auditoria de links internos por crawl educado de um
-único host, com regras editoriais além das técnicas.
+internal-link-audit: internal link audit through a polite crawl of a single
+host, with editorial rules on top of the technical ones.
 
-O QUE FAZ
-    Rastreia um site a partir de uma URL inicial ou de um sitemap, só no mesmo
-    host, e monta o grafo de links internos (da página inteira ou, com
-    --body-only, só do conteúdo principal, sem nav/header/footer/aside).
-    Depois aponta:
+WHAT IT DOES
+    Crawls a site from a start URL or a sitemap, same host only, and builds
+    the internal link graph (from the whole page or, with --body-only, only
+    from the main content, without nav/header/footer/aside). Then it reports:
 
-    - páginas órfãs: estão no sitemap e nenhuma página rastreada linka para
-      elas (exige --sitemap);
-    - páginas com poucos links de entrada (--min-inlinks, padrão 2) e
-      profundidade de clique acima de --max-depth (padrão 3) a partir da
-      inicial;
-    - a mesma URL linkada 2 ou mais vezes no mesmo corpo de texto (regra
-      editorial "uma URL, um link por texto");
-    - âncora genérica ("clique aqui", "saiba mais", "read more"...), a mesma
-      âncora exata apontando para URLs diferentes (conflito de âncora) e URL
-      que recebe muitas âncoras diferentes (lista, para revisão);
-    - link interno com rel=nofollow;
-    - link interno que redireciona (3xx) ou quebra (4xx/5xx), com o status
-      conferido por HEAD educado;
-    - link interno com parâmetro de rastreio (utm_ e afins).
+    - orphan pages: they are in the sitemap and no crawled page links to them
+      (requires --sitemap);
+    - pages with few incoming links (--min-inlinks, default 2) and click depth
+      above --max-depth (default 3) from the start page;
+    - the same URL linked 2 or more times in the same body text (editorial
+      rule "one URL, one link per text");
+    - generic anchor ("click here", "learn more", "read more"...), the same
+      exact anchor pointing to different URLs (anchor conflict) and URLs that
+      receive many different anchors (a list, for review);
+    - internal link with rel=nofollow;
+    - internal link that redirects (3xx) or is broken (4xx/5xx), with the
+      status checked by a polite HEAD request;
+    - internal link with a tracking parameter (utm_ and similar).
 
-MÉTODO
-    Nasceu de regras internas de lucasferrazseo.com: uma URL, um link por
-    texto; nofollow interno proibido; link quebrado entra no lote de
-    conformidade. Generalizado para uso público, sem regra específica de site
-    ou CMS. Crawl em largura (BFS), respeitando robots.txt, com User-Agent
-    identificável, intervalo entre requisições e limite de URLs.
+METHOD
+    Born from internal rules of lucasferrazseo.com: one URL, one link per
+    text; no internal nofollow; broken links go into the compliance batch.
+    Generalized for public use, with no site-specific or CMS-specific rule.
+    Breadth-first crawl (BFS) that respects robots.txt, with an identifiable
+    User-Agent, a delay between requests and a URL limit.
 
-USO
+USAGE
     python internal_link_audit.py https://example.com/
     python internal_link_audit.py https://example.com/ --sitemap https://example.com/sitemap.xml
     python internal_link_audit.py --sitemap https://example.com/sitemap.xml --body-only
     python internal_link_audit.py https://example.com/ --max-urls 100 --delay 2
-    python internal_link_audit.py https://example.com/ --csv arestas.csv --json relatorio.json
-    python internal_link_audit.py https://example.com/ --strict   # saída 1 se houver ATENÇÃO/FAIL
+    python internal_link_audit.py https://example.com/ --csv edges.csv --json report.json
+    python internal_link_audit.py https://example.com/ --strict   # exit code 1 on any WARNING/FAIL
 
-LIMITAÇÕES
-    Não executa JavaScript: link criado no navegador não entra no grafo. A
-    detecção do conteúdo principal é heurística (main, article, role=main,
-    classes comuns de conteúdo). Com --max-urls baixo, parte do site fica de
-    fora e o número de links de entrada e as órfãs ficam subestimados. Nada
-    aqui garante posição no Google ou citação por IA.
+LIMITATIONS
+    Does not run JavaScript: links created in the browser are not in the
+    graph. Main content detection is heuristic (main, article, role=main,
+    common content classes). With a low --max-urls, part of the site is left
+    out, incoming links are undercounted and the orphan list is unreliable.
+    Nothing here guarantees a Google position or a citation by AI.
 
-Autor: Lucas Ferraz (lucasferraz.com). Dependências: requests, beautifulsoup4, lxml
-(ver requirements.txt).
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). Dependencies: requests, beautifulsoup4, lxml
+(see requirements.txt).
+License: MIT.
 """
 from __future__ import annotations
 
@@ -68,7 +66,7 @@ try:
     import requests
     from bs4 import BeautifulSoup
 except ImportError:  # pragma: no cover
-    print("Faltam dependências. Rode: pip install -r requirements.txt", file=sys.stderr)
+    print("Missing dependencies. Run: pip install -r requirements.txt", file=sys.stderr)
     sys.exit(2)
 
 NOME = "internal-link-audit"
@@ -91,7 +89,7 @@ REMOVER_NO_CORPO = ("nav", "header", "footer", "aside", "[role=navigation]", "[r
                     "[role=contentinfo]", "[role=complementary]", "script", "style", "noscript", "template")
 
 
-# --------------------------------------------------------------------------- rede
+# --------------------------------------------------------------------------- network
 class Rede:
     def __init__(self, delay: float, timeout: float):
         self.delay = max(0.0, delay)
@@ -158,7 +156,7 @@ def texto_ancora(a) -> str:
     for attr in ("aria-label", "title"):
         if a.get(attr, "").strip():
             return f"[{attr}] {a[attr].strip()}"
-    return "(sem texto)"
+    return "(no text)"
 
 
 def chave_ancora(texto: str) -> str:
@@ -178,7 +176,7 @@ PARSER = escolhe_parser()
 
 
 def conteudo_principal(soup: BeautifulSoup):
-    """Cópia do conteúdo principal sem nav/header/footer/aside."""
+    """Copy of the main content without nav/header/footer/aside."""
     copia = BeautifulSoup(str(soup), PARSER)
     for sel in REMOVER_NO_CORPO:
         for el in copia.select(sel):
@@ -200,7 +198,7 @@ def links_de(raiz, base: str, barra: str) -> list[dict]:
         if urlparse(absoluto).scheme not in ("http", "https"):
             continue
         if urlparse(absoluto).path.startswith("/cdn-cgi/"):
-            continue  # ofuscação de e-mail e utilitários da Cloudflare, não são páginas
+            continue  # Cloudflare e-mail obfuscation and utilities, not pages
         rel = a.get("rel") or []
         rel = rel if isinstance(rel, list) else str(rel).split()
         saida.append({
@@ -222,11 +220,11 @@ def le_sitemap(url: str, rede: Rede, limite: int, profundidade: int = 0) -> tupl
     try:
         raiz = ET.fromstring(resp.content)
     except ET.ParseError as exc:
-        return urls, [f"sitemap {url}: XML inválido ({exc})"]
+        return urls, [f"sitemap {url}: invalid XML ({exc})"]
     locs = [el.text.strip() for el in raiz.iter() if el.tag.endswith("loc") and el.text]
     if raiz.tag.endswith("sitemapindex"):
         if profundidade >= 2:
-            return urls, [f"sitemap {url}: índice aninhado demais, ignorado"]
+            return urls, [f"sitemap {url}: index nested too deep, ignored"]
         for filho in locs:
             if len(urls) >= limite:
                 break
@@ -266,7 +264,7 @@ def audita(args) -> dict:
 
     fila = deque([(inicio, 0)])
     profundidade = {inicio: 0}
-    paginas: dict[str, dict] = {}   # URL pedida -> dados
+    paginas: dict[str, dict] = {}   # requested URL -> data
     status: dict[str, int | str] = {}
     redireciona_para: dict[str, str] = {}
     bloqueadas_robots: list[str] = []
@@ -287,13 +285,13 @@ def audita(args) -> dict:
             continue
         if not robots.can_fetch(UA, url):
             bloqueadas_robots.append(url)
-            paginas[url] = {"url": url, "status": "robots", "profundidade": prof, "html": False}
+            paginas[url] = {"url": url, "status": "robots", "depth": prof, "html": False}
             continue
         try:
             resp = rede.pede("GET", url, allow_redirects=True, stream=True)
         except requests.RequestException as exc:
             status[url] = exc.__class__.__name__
-            paginas[url] = {"url": url, "status": status[url], "profundidade": prof, "html": False}
+            paginas[url] = {"url": url, "status": status[url], "depth": prof, "html": False}
             continue
         primeiro = resp.history[0].status_code if resp.history else resp.status_code
         status[url] = primeiro
@@ -301,8 +299,8 @@ def audita(args) -> dict:
         if resp.history and final != url:
             redireciona_para[url] = final
         tipo = resp.headers.get("Content-Type", "")
-        pag = {"url": url, "status": primeiro, "status_final": resp.status_code, "final": final,
-               "profundidade": prof, "html": False, "links_corpo": 0, "links_total": 0}
+        pag = {"url": url, "status": primeiro, "final_status": resp.status_code, "final": final,
+               "depth": prof, "html": False, "body_links": 0, "total_links": 0}
         paginas[url] = pag
         if resp.status_code != 200 or "html" not in tipo.lower() or not interno(final):
             resp.close()
@@ -328,25 +326,25 @@ def audita(args) -> dict:
             no_corpo = restante.get(k, 0) > 0
             if no_corpo:
                 restante[k] -= 1
-            arestas.append({"origem": final, "destino": l["destino"], "ancora": l["ancora"],
-                            "nofollow": l["nofollow"], "no_corpo": no_corpo, "href": l["href"]})
+            arestas.append({"source": final, "target": l["destino"], "anchor": l["ancora"],
+                            "nofollow": l["nofollow"], "in_body": no_corpo, "href": l["href"]})
             if l["destino"] not in profundidade and prof is not None:
                 profundidade[l["destino"]] = prof + 1
                 fila.append((l["destino"], prof + 1))
-        pag["links_total"] = sum(1 for l in todos if interno(l["destino"]))
-        pag["links_corpo"] = sum(1 for l in corpo if interno(l["destino"]))
-        pag["repetidos_corpo"] = {}
+        pag["total_links"] = sum(1 for l in todos if interno(l["destino"]))
+        pag["body_links"] = sum(1 for l in corpo if interno(l["destino"]))
+        pag["repeated_in_body"] = {}
         contagem = defaultdict(int)
         for l in corpo:
             if interno(l["destino"]) and l["destino"] != final:
                 contagem[l["destino"]] += 1
-        pag["repetidos_corpo"] = {d: n for d, n in contagem.items() if n > 1}
+        pag["repeated_in_body"] = {d: n for d, n in contagem.items() if n > 1}
         if final != url and final not in paginas:
             paginas[final] = dict(pag, url=final, status=200)
             status[final] = 200
 
-    # Status dos destinos que não foram rastreados (HEAD educado, sem seguir redirecionamento).
-    destinos = list(dict.fromkeys(a["destino"] for a in arestas))
+    # Status of the targets that were not crawled (polite HEAD, redirects not followed).
+    destinos = list(dict.fromkeys(a["target"] for a in arestas))
     sem_status = [d for d in destinos if d not in status]
     checados = 0
     for d in sem_status:
@@ -367,7 +365,7 @@ def audita(args) -> dict:
         except requests.RequestException as exc:
             status[d] = exc.__class__.__name__
     for a in arestas:
-        a["status"] = status.get(a["destino"], "")
+        a["status"] = status.get(a["target"], "")
 
     inicio = redireciona_para.get(inicio, inicio)
     return {"inicio": inicio, "host": host, "paginas": paginas, "arestas": arestas, "status": status,
@@ -377,179 +375,185 @@ def audita(args) -> dict:
             "limite_atingido": len(paginas) >= args.max_urls}
 
 
-# ------------------------------------------------------------------ análise
+# ------------------------------------------------------------------ analysis
 def analisa(res: dict, args) -> list[dict]:
     achados: list[dict] = []
 
     def add(nivel, regra, msg, **extra):
-        achados.append({"nivel": nivel, "regra": regra, "mensagem": msg, **extra})
+        achados.append({"severity": nivel, "rule": regra, "message": msg, **extra})
 
     paginas_html = {u: p for u, p in res["paginas"].items() if p.get("html") and p.get("final", u) == u}
     arestas = res["arestas"]
     entrada = defaultdict(set)
     for a in arestas:
-        if a["origem"] != a["destino"]:
-            entrada[a["destino"]].add(a["origem"])
+        if a["source"] != a["target"]:
+            entrada[a["target"]].add(a["source"])
 
-    # Órfãs do sitemap.
+    # Orphans from the sitemap.
     if res["sitemap"]:
         for u in res["sitemap"]:
             if host_de(u) == res["host"] and u != res["inicio"] and not entrada.get(u):
-                add("ATENÇÃO", "orfa", f"órfã: está no sitemap e nenhuma página rastreada linka para ela: {u}", url=u)
+                add("WARNING", "orphan", f"orphan: in the sitemap and no crawled page links to it: {u}", url=u)
 
-    # Poucos links de entrada e profundidade.
+    # Few incoming links and depth.
     for u, p in sorted(paginas_html.items()):
         if u == res["inicio"]:
             continue
         n = len(entrada.get(u, ()))
         if n < args.min_inlinks and not (res["sitemap"] and u in res["sitemap"] and n == 0):
-            add("ATENÇÃO", "poucos_inlinks", f"{n} link(s) de entrada (mínimo {args.min_inlinks}): {u}", url=u, inlinks=n)
-        prof = p.get("profundidade")
+            add("WARNING", "few_inlinks", f"{n} incoming link(s) (minimum {args.min_inlinks}): {u}", url=u, inlinks=n)
+        prof = p.get("depth")
         if prof is None:
-            add("ATENÇÃO", "profundidade", f"inalcançável por link a partir da inicial (só no sitemap): {u}", url=u)
+            add("WARNING", "click_depth", f"not reachable by links from the start page (only in the sitemap): {u}", url=u)
         elif prof > args.max_depth:
-            add("ATENÇÃO", "profundidade", f"profundidade {prof} (máximo {args.max_depth}): {u}", url=u, profundidade=prof)
+            add("WARNING", "click_depth", f"depth {prof} (maximum {args.max_depth}): {u}", url=u, depth=prof)
 
-    # Mesma URL linkada 2+ vezes no mesmo corpo.
+    # Same URL linked 2+ times in the same body.
     for u, p in sorted(paginas_html.items()):
-        for d, n in sorted(p.get("repetidos_corpo", {}).items()):
-            add("ATENÇÃO", "link_repetido", f"{d} linkada {n}x no corpo de {u}", url=u, destino=d, vezes=n)
+        for d, n in sorted(p.get("repeated_in_body", {}).items()):
+            add("WARNING", "repeated_link", f"{d} linked {n}x in the body of {u}", url=u, target=d, count=n)
 
-    # Âncoras genéricas, conflitos e variedade.
+    # Generic anchors, conflicts and variety.
     genericas = defaultdict(set)
     por_ancora = defaultdict(set)
     por_destino = defaultdict(set)
     for a in arestas:
-        k = chave_ancora(a["ancora"])
+        k = chave_ancora(a["anchor"])
         if k in ANCORAS_GENERICAS:
-            genericas[(a["ancora"], a["destino"])].add(a["origem"])
-        elif a["no_corpo"] and a["ancora"] != "(sem texto)" and not a["ancora"].startswith("["):
-            por_ancora[k].add(a["destino"])
-        if a["ancora"] != "(sem texto)":
-            por_destino[a["destino"]].add(a["ancora"].strip())
+            genericas[(a["anchor"], a["target"])].add(a["source"])
+        elif a["in_body"] and a["anchor"] != "(no text)" and not a["anchor"].startswith("["):
+            por_ancora[k].add(a["target"])
+        if a["anchor"] != "(no text)":
+            por_destino[a["target"]].add(a["anchor"].strip())
     for (ancora, destino), origens in sorted(genericas.items()):
-        add("ATENÇÃO", "ancora_generica", f'âncora genérica "{ancora}" -> {destino} (em {len(origens)} página(s))',
-            ancora=ancora, destino=destino, origens=sorted(origens))
+        add("WARNING", "generic_anchor", f'generic anchor "{ancora}" -> {destino} (on {len(origens)} page(s))',
+            anchor=ancora, target=destino, sources=sorted(origens))
     for k, destinos in sorted(por_ancora.items()):
         if len(destinos) > 1:
-            add("ATENÇÃO", "conflito_ancora", f'âncora "{k}" aponta para {len(destinos)} URLs: {", ".join(sorted(destinos))}',
-                ancora=k, destinos=sorted(destinos))
+            add("WARNING", "anchor_conflict", f'anchor "{k}" points to {len(destinos)} URLs: {", ".join(sorted(destinos))}',
+                anchor=k, targets=sorted(destinos))
     for d, ancoras in sorted(por_destino.items(), key=lambda x: -len(x[1])):
         if len(ancoras) >= args.max_ancoras:
             amostra = "; ".join(sorted(ancoras)[:6])
-            add("INFO", "muitas_ancoras", f"{d} recebe {len(ancoras)} âncoras diferentes: {amostra}"
-                + ("; ..." if len(ancoras) > 6 else ""), destino=d, ancoras=sorted(ancoras))
+            add("INFO", "many_anchors", f"{d} receives {len(ancoras)} different anchors: {amostra}"
+                + ("; ..." if len(ancoras) > 6 else ""), target=d, anchors=sorted(ancoras))
 
-    # nofollow, rastreio, redirecionamento e quebra.
+    # nofollow, tracking, redirects and broken links.
     vistos = set()
     for a in arestas:
-        chave = (a["origem"], a["destino"])
+        chave = (a["source"], a["target"])
         if a["nofollow"] and ("nf",) + chave not in vistos:
             vistos.add(("nf",) + chave)
-            add("ATENÇÃO", "nofollow", f'rel=nofollow em link interno: {a["origem"]} -> {a["destino"]} ("{a["ancora"]}")',
-                origem=a["origem"], destino=a["destino"])
-        rastreio = tem_rastreio(a["destino"])
+            add("WARNING", "nofollow", f'rel=nofollow on an internal link: {a["source"]} -> {a["target"]} ("{a["anchor"]}")',
+                source=a["source"], target=a["target"])
+        rastreio = tem_rastreio(a["target"])
         if rastreio and ("utm",) + chave not in vistos:
             vistos.add(("utm",) + chave)
-            add("ATENÇÃO", "rastreio", f'parâmetro de rastreio ({", ".join(rastreio)}): {a["origem"]} -> {a["destino"]}',
-                origem=a["origem"], destino=a["destino"])
+            add("WARNING", "tracking_parameter", f'tracking parameter ({", ".join(rastreio)}): {a["source"]} -> {a["target"]}',
+                source=a["source"], target=a["target"])
     por_status = defaultdict(set)
     for a in arestas:
-        por_status[a["destino"]].add(a["origem"])
+        por_status[a["target"]].add(a["source"])
     for d, origens in sorted(por_status.items()):
         st = res["status"].get(d, "")
         n = len(origens)
         if isinstance(st, int) and 300 <= st < 400:
             alvo = res["redireciona_para"].get(d, "?")
-            add("ATENÇÃO", "redireciona", f"{st} {d} -> {alvo} (linkada em {n} página(s))",
-                destino=d, status=st, para=alvo, origens=sorted(origens))
+            add("WARNING", "redirect", f"{st} {d} -> {alvo} (linked from {n} page(s))",
+                target=d, status=st, redirects_to=alvo, sources=sorted(origens))
         elif isinstance(st, int) and st >= 400:
-            add("FAIL", "quebrado", f"{st} {d} (linkada em {n} página(s), ex.: {sorted(origens)[0]})",
-                destino=d, status=st, origens=sorted(origens))
+            add("FAIL", "broken", f"{st} {d} (linked from {n} page(s), e.g. {sorted(origens)[0]})",
+                target=d, status=st, sources=sorted(origens))
         elif isinstance(st, str) and st and st != "robots":
-            add("FAIL", "quebrado", f"{st} {d} (sem resposta; linkada em {n} página(s))",
-                destino=d, status=st, origens=sorted(origens))
+            add("FAIL", "broken", f"{st} {d} (no response; linked from {n} page(s))",
+                target=d, status=st, sources=sorted(origens))
     return achados
 
 
-# ------------------------------------------------------------------ saída
+# ------------------------------------------------------------------ output
 TITULOS = {
-    "quebrado": "Links internos quebrados (4xx/5xx/sem resposta)",
-    "redireciona": "Links internos que redirecionam (3xx)",
-    "nofollow": "rel=nofollow em link interno",
-    "rastreio": "Links internos com parâmetro de rastreio",
-    "orfa": "Páginas órfãs (sitemap sem link de entrada)",
-    "poucos_inlinks": "Poucos links de entrada",
-    "profundidade": "Profundidade de clique",
-    "link_repetido": "Mesma URL linkada 2+ vezes no mesmo corpo",
-    "ancora_generica": "Âncoras genéricas",
-    "conflito_ancora": "Mesma âncora para URLs diferentes",
-    "muitas_ancoras": "URLs com muitas âncoras diferentes",
+    "broken": "Broken internal links (4xx/5xx/no response)",
+    "redirect": "Internal links that redirect (3xx)",
+    "nofollow": "rel=nofollow on internal links",
+    "tracking_parameter": "Internal links with a tracking parameter",
+    "orphan": "Orphan pages (in the sitemap, no incoming link)",
+    "few_inlinks": "Few incoming links",
+    "click_depth": "Click depth",
+    "repeated_link": "Same URL linked 2+ times in the same body",
+    "generic_anchor": "Generic anchors",
+    "anchor_conflict": "Same anchor for different URLs",
+    "many_anchors": "URLs with many different anchors",
+}
+
+# Internal argument name -> name written to "parameters" in the JSON report.
+NOMES_PARAMETROS = {
+    "barra_final": "trailing_slash", "sem_status": "no_status",
+    "max_ancoras": "max_anchors", "limite_lista": "list_limit",
 }
 
 
 def imprime(res: dict, achados: list[dict], limite: int) -> None:
     html = [p for u, p in res["paginas"].items() if p.get("html") and p.get("final", u) == u]
     print(f"=== {NOME}: {res['inicio']} ===")
-    print(f"{len(html)} página(s) HTML rastreada(s) | {len(res['arestas'])} link(s) interno(s) | "
-          f"{len({a['destino'] for a in res['arestas']})} destino(s) | {res['requisicoes']} requisição(ões)")
+    print(f"{len(html)} HTML page(s) crawled | {len(res['arestas'])} internal link(s) | "
+          f"{len({a['target'] for a in res['arestas']})} target(s) | {res['requisicoes']} request(s)")
     if res["sitemap"]:
         print(f"sitemap: {len(res['sitemap'])} URL(s)")
     for e in res["erros"]:
-        print(f"  aviso: {e}")
+        print(f"  warning: {e}")
     if res["limite_atingido"]:
-        print("  aviso: limite --max-urls atingido; links de entrada e órfãs podem estar subestimados")
+        print("  warning: --max-urls limit reached; incoming links and orphans may be underestimated")
     if res["robots"]:
-        print(f"  aviso: {len(res['robots'])} URL(s) bloqueada(s) pelo robots.txt não foram rastreadas")
+        print(f"  warning: {len(res['robots'])} URL(s) blocked by robots.txt were not crawled")
     if res["nao_checados"]:
-        print(f"  aviso: {res['nao_checados']} destino(s) sem status conferido (limite ou --sem-status)")
+        print(f"  warning: {res['nao_checados']} target(s) without a checked status (limit or --no-status)")
     if res["eventos_429"]:
-        print(f"  aviso: {len(res['eventos_429'])} resposta(s) 429 persistente(s); aumente --delay")
+        print(f"  warning: {len(res['eventos_429'])} persistent 429 response(s); increase --delay")
     grupos = defaultdict(list)
     for a in achados:
-        grupos[a["regra"]].append(a)
+        grupos[a["rule"]].append(a)
     for regra, titulo in TITULOS.items():
         itens = grupos.get(regra, [])
         if not itens:
             continue
         print(f"\n{titulo}: {len(itens)}")
         for a in itens[:limite]:
-            print(f"  {a['nivel']:<8} {a['mensagem']}")
+            print(f"  {a['severity']:<8} {a['message']}")
         if len(itens) > limite:
-            print(f"  ... e mais {len(itens) - limite} (ver --json/--csv)")
-    aten = sum(a["nivel"] == "ATENÇÃO" for a in achados)
-    fail = sum(a["nivel"] == "FAIL" for a in achados)
-    info = sum(a["nivel"] == "INFO" for a in achados)
-    print(f"\nResumo: FAIL {fail} | ATENÇÃO {aten} | INFO {info}")
-    print("(Checagem mecânica. Limiares são padrões ajustáveis, não regra oficial de buscador.)")
+            print(f"  ... and {len(itens) - limite} more (see --json/--csv)")
+    aten = sum(a["severity"] == "WARNING" for a in achados)
+    fail = sum(a["severity"] == "FAIL" for a in achados)
+    info = sum(a["severity"] == "INFO" for a in achados)
+    print(f"\nSummary: FAIL {fail} | WARNING {aten} | INFO {info}")
+    print("(Mechanical check. Thresholds are adjustable defaults, not an official search engine rule.)")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Auditoria de links internos por crawl educado de um único host.")
-    ap.add_argument("url", nargs="?", help="URL inicial do crawl")
-    ap.add_argument("--sitemap", help="URL do sitemap (ou índice de sitemaps); habilita a checagem de órfãs")
-    ap.add_argument("--max-urls", type=int, default=300, help="máximo de páginas rastreadas (padrão 300)")
-    ap.add_argument("--delay", type=float, default=1.0, help="intervalo entre requisições em segundos (padrão 1.0)")
-    ap.add_argument("--timeout", type=float, default=15.0, help="tempo limite por requisição em segundos (padrão 15)")
-    ap.add_argument("--body-only", action="store_true", help="grafo só com links do conteúdo principal")
-    ap.add_argument("--min-inlinks", type=int, default=2, help="mínimo de páginas que linkam para cada página (padrão 2)")
-    ap.add_argument("--max-depth", type=int, default=3, help="profundidade de clique máxima a partir da inicial (padrão 3)")
-    ap.add_argument("--max-ancoras", type=int, default=5, help="a partir de quantas âncoras diferentes uma URL é listada (padrão 5)")
-    ap.add_argument("--barra-final", choices=("keep", "add", "remove"), default="keep",
-                    help="normalização da barra final: keep (padrão), add ou remove")
-    ap.add_argument("--sem-status", action="store_true", help="não confere o status dos destinos não rastreados")
-    ap.add_argument("--limite-lista", type=int, default=15, help="itens por seção no terminal (padrão 15)")
-    ap.add_argument("--csv", metavar="ARQUIVO", help="grava as arestas (origem, destino, âncora, nofollow, status) em CSV")
-    ap.add_argument("--json", metavar="ARQUIVO", help="grava o relatório completo em JSON")
-    ap.add_argument("--strict", action="store_true", help="código de saída 1 se houver ATENÇÃO ou FAIL")
+    ap = argparse.ArgumentParser(description="Internal link audit through a polite crawl of a single host.")
+    ap.add_argument("url", nargs="?", help="start URL of the crawl")
+    ap.add_argument("--sitemap", help="sitemap URL (or sitemap index); enables the orphan check")
+    ap.add_argument("--max-urls", type=int, default=300, help="maximum pages crawled (default 300)")
+    ap.add_argument("--delay", type=float, default=1.0, help="delay between requests in seconds (default 1.0)")
+    ap.add_argument("--timeout", type=float, default=15.0, help="timeout per request in seconds (default 15)")
+    ap.add_argument("--body-only", action="store_true", help="graph built only from links in the main content")
+    ap.add_argument("--min-inlinks", type=int, default=2, help="minimum number of pages linking to each page (default 2)")
+    ap.add_argument("--max-depth", type=int, default=3, help="maximum click depth from the start page (default 3)")
+    ap.add_argument("--max-anchors", "--max-ancoras", dest="max_ancoras", metavar="N", type=int, default=5, help="number of different anchors from which a URL is listed (default 5)")
+    ap.add_argument("--trailing-slash", "--barra-final", dest="barra_final", choices=("keep", "add", "remove"), default="keep",
+                    help="trailing slash normalization: keep (default), add or remove")
+    ap.add_argument("--no-status", "--sem-status", dest="sem_status", action="store_true", help="does not check the status of targets that were not crawled")
+    ap.add_argument("--list-limit", "--limite-lista", dest="limite_lista", metavar="N", type=int, default=15, help="items per section in the terminal (default 15)")
+    ap.add_argument("--csv", metavar="FILE", help="writes the edges (source, target, anchor, nofollow, status) as CSV")
+    ap.add_argument("--json", metavar="FILE", help="writes the full report as JSON")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 if there is any WARNING or FAIL")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.url and not args.sitemap:
-        ap.error("informe a URL inicial ou --sitemap")
+        ap.error("provide the start URL or --sitemap")
     for u in (args.url, args.sitemap):
         if u and not u.lower().startswith(("http://", "https://")):
-            ap.error(f"URL inválida: {u}")
+            ap.error(f"invalid URL: {u}")
 
     res = audita(args)
     achados = analisa(res, args)
@@ -558,21 +562,21 @@ def main() -> None:
     if args.csv:
         with open(args.csv, "w", encoding="utf-8", newline="") as fh:
             w = csv.writer(fh)
-            w.writerow(["origem", "destino", "ancora", "nofollow", "status", "no_corpo"])
+            w.writerow(["source", "target", "anchor", "nofollow", "status", "in_body"])
             for a in res["arestas"]:
-                w.writerow([a["origem"], a["destino"], a["ancora"], int(a["nofollow"]), a["status"], int(a["no_corpo"])])
-        print(f"CSV gravado em {args.csv}")
+                w.writerow([a["source"], a["target"], a["anchor"], int(a["nofollow"]), a["status"], int(a["in_body"])])
+        print(f"CSV written to {args.csv}")
     if args.json:
         saida = {
-            "ferramenta": NOME, "gerado_em": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "inicio": res["inicio"],
-            "parametros": {k: v for k, v in vars(args).items() if k not in ("csv", "json")},
-            "paginas": list(res["paginas"].values()), "sitemap": res["sitemap"],
-            "achados": achados, "arestas": res["arestas"], "requisicoes": res["requisicoes"],
+            "tool": NOME, "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "start_url": res["inicio"],
+            "parameters": {NOMES_PARAMETROS.get(k, k): v for k, v in vars(args).items() if k not in ("csv", "json")},
+            "pages": list(res["paginas"].values()), "sitemap": res["sitemap"],
+            "findings": achados, "edges": res["arestas"], "requests": res["requisicoes"],
         }
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(saida, fh, ensure_ascii=False, indent=2)
-        print(f"JSON gravado em {args.json}")
-    if args.strict and any(a["nivel"] in ("ATENÇÃO", "FAIL") for a in achados):
+        print(f"JSON written to {args.json}")
+    if args.strict and any(a["severity"] in ("WARNING", "FAIL") for a in achados):
         sys.exit(1)
 
 

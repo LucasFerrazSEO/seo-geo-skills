@@ -22,7 +22,7 @@ Dependencies: `requests` for all three; `beautifulsoup4` and `lxml` for the link
 S/internal_link_audit.py https://example.com --sitemap https://example.com/sitemap.xml --csv links.csv
 ```
 
-Reports orphan pages (in the sitemap, with no internal link), click depth, pages below `--min-inlinks`, generic anchors, the same anchor pointing to different URLs and link status. `--body-only` builds the graph only from links in the main content, which shows what the menu and footer hide. `--max-urls 300`, `--max-depth`, `--barra-final keep|add|remove`, `--json`, `--strict`.
+Reports orphan pages (in the sitemap, with no internal link), click depth, pages below `--min-inlinks`, generic anchors, the same anchor pointing to different URLs and link status. `--body-only` builds the graph only from links in the main content, which shows what the menu and footer hide. `--max-urls 300`, `--max-depth`, `--trailing-slash keep|add|remove`, `--json`, `--strict`.
 
 ## 2. Sitemap lastmod
 

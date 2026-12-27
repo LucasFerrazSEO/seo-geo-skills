@@ -19,8 +19,8 @@ Standard library only.
 ## Title and description (offline)
 
 ```
-S/snippet_pixel_measure.py --titulo "Title of the page" --meta "Meta description of the page"
-S/snippet_pixel_measure.py --titulo "Title of the page" --mobile
+S/snippet_pixel_measure.py --title "Title of the page" --meta "Meta description of the page"
+S/snippet_pixel_measure.py --title "Title of the page" --mobile
 ```
 
 Prints characters, estimated pixels and the percentage of the reference limit. Run it for desktop and for `--mobile`, because the limits differ. For several options, run each one and compare in a table.
@@ -28,7 +28,7 @@ Prints characters, estimated pixels and the percentage of the reference limit. R
 ## Share image (network)
 
 ```
-S/og_image_check.py https://example.com/page --minimo 1200
+S/og_image_check.py https://example.com/page --min-width 1200
 ```
 
 Reads the page, finds `og:image`, checks that the file answers and measures the real width and height. Only run it on URLs the user gave.

@@ -1,35 +1,32 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-keyword-density-report — mede densidade e cobertura de uma palavra-chave em
-um texto pt-BR, e lista os bigramas e trigramas mais frequentes (tirando
-stopwords) para ajudar a ver do que o texto realmente fala, além da
-keyword que você tinha em mente.
+keyword-density-report: measures the density and coverage of a keyword in a
+Brazilian Portuguese text and lists the most frequent bigrams and trigrams
+(without stopwords), to show what the text is really about beyond the keyword
+you had in mind.
 
-O QUE FAZ
-    1. Conta a densidade da keyword informada: ocorrências da frase exata
-       dividido pelo total de palavras (para termos de 1-3 palavras) ou
-       cobertura por palavras (ocorrências × nº de palavras da keyword,
-       dividido pelo total) para termos de 4+ palavras — o mesmo critério
-       de "termo longo conta por cobertura, termo curto por frase exata"
-       usado em checagens editoriais.
-    2. Lista os N bigramas e trigramas mais frequentes do texto, ignorando
-       stopwords em pt-BR — útil para ver quais combinações de palavras
-       dominam o texto de fato, não só a keyword-alvo.
+WHAT IT DOES
+    1. Computes the density of the given keyword: occurrences of the exact
+       phrase divided by the total of words (for keywords of 1-3 words) or
+       word coverage (occurrences x number of words in the keyword, divided
+       by the total) for keywords of 4+ words.
+    2. Lists the N most frequent bigrams and trigrams of the text, ignoring
+       pt-BR stopwords, to show which word combinations dominate the text.
 
-USO
-    python keyword_density_report.py texto.txt --kw "consultoria de seo"
-    python keyword_density_report.py texto.txt --kw "seo" --top 15
-    cat texto.txt | python keyword_density_report.py - --kw "seo para ia"
+USAGE
+    python keyword_density_report.py text.txt --kw "consultoria de seo"
+    python keyword_density_report.py text.txt --kw "seo" --top 15
+    cat text.txt | python keyword_density_report.py - --kw "seo para ia"
 
-LIMITAÇÕES
-    Densidade de keyword é, na melhor das hipóteses, um sinal fraco de
-    relevância — motores de busca modernos não rankeiam por essa métrica
-    isolada. Trate como diagnóstico de repetição mecânica (densidade acima
-    de 2-3% costuma indicar texto forçado), não como meta a perseguir.
+LIMITATIONS
+    Keyword density is, at best, a weak sign of relevance: modern search
+    engines do not rank by this metric alone. Use it to diagnose mechanical
+    repetition (density above 2-3% usually points to forced text), not as a
+    target.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -63,10 +60,10 @@ def conta_ngramas(tokens: list[str], n: int) -> Counter:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Densidade de keyword e n-gramas mais frequentes de um texto pt-BR.")
-    ap.add_argument("arquivo", help="arquivo de texto, ou '-' para entrada padrão")
-    ap.add_argument("--kw", default="", help="keyword para calcular densidade")
-    ap.add_argument("--top", type=int, default=10, help="quantos bigramas/trigramas mostrar (padrão 10)")
+    ap = argparse.ArgumentParser(description="Keyword density and most frequent n-grams of a pt-BR text.")
+    ap.add_argument("arquivo", metavar="file", help="text file, or '-' for standard input")
+    ap.add_argument("--kw", default="", help="keyword to compute the density")
+    ap.add_argument("--top", type=int, default=10, help="how many bigrams/trigrams to show (default 10)")
     args = ap.parse_args()
 
     texto = sys.stdin.read() if args.arquivo == "-" else open(args.arquivo, encoding="utf-8").read()
@@ -74,7 +71,7 @@ def main() -> None:
     total = len(tokens) or 1
 
     print(f"\n=== keyword-density-report ===")
-    print(f"{total} palavra(s) no texto\n")
+    print(f"{total} word(s) in the text\n")
 
     if args.kw:
         kw = args.kw.lower().strip()
@@ -83,20 +80,20 @@ def main() -> None:
         if len(kw_palavras) >= 4:
             ocorrencias = len(re.findall(re.escape(kw), baixo))
             densidade = ocorrencias * len(kw_palavras) / total * 100
-            metodo = "cobertura de palavras (keyword de 4+ termos)"
+            metodo = "word coverage (keyword of 4+ words)"
         else:
             ocorrencias = len(re.findall(re.escape(kw), baixo))
             densidade = ocorrencias / total * 100
-            metodo = "frase exata"
-        alerta = " — acima de 2%, considerar reduzir repetição" if densidade > 2 else ""
-        print(f"Keyword \"{args.kw}\" ({metodo}): {ocorrencias} ocorrência(s), densidade {densidade:.2f}%{alerta}\n")
+            metodo = "exact phrase"
+        alerta = ", above 2%, consider reducing repetition" if densidade > 2 else ""
+        print(f"Keyword \"{args.kw}\" ({metodo}): {ocorrencias} occurrence(s), density {densidade:.2f}%{alerta}\n")
 
-    for n, rotulo in ((2, "Bigramas"), (3, "Trigramas")):
+    for n, rotulo in ((2, "bigrams"), (3, "trigrams")):
         contagem = conta_ngramas(tokens, n)
         mais_comuns = contagem.most_common(args.top)
-        print(f"-- {rotulo} mais frequentes --")
+        print(f"-- Most frequent {rotulo} --")
         if not mais_comuns:
-            print("  (nenhum, texto curto demais)")
+            print("  (none, text too short)")
         for termo, freq in mais_comuns:
             print(f"  {freq:>4}x  {termo}")
         print()

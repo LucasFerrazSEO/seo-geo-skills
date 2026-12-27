@@ -1,58 +1,58 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ai-readiness-check — índice de prontidão técnica de um site para leitura por
-buscadores e assistentes com IA (Google AI Mode/AI Overviews, Gemini,
-Perplexity, ChatGPT, Claude), calculado a partir de sinais públicos do
-próprio domínio.
+ai-readiness-check: technical readiness index of a site for being read by AI
+search engines and assistants (Google AI Mode/AI Overviews, Gemini,
+Perplexity, ChatGPT, Claude), computed from public signals of the domain
+itself.
 
-O QUE FAZ
-    Para cada site informado, baixa /llms.txt, /robots.txt e a home, e dá uma
-    nota de 0 a 100, ponderada, com seis checagens:
+WHAT IT DOES
+    For each site it downloads /llms.txt, /robots.txt and the home page, and
+    gives a weighted score from 0 to 100 with six checks:
 
-        llms.txt graduado por qualidade .......... peso 25
-        robots.txt e robôs de IA ................. peso 30
-        schema de entidade na home ............... peso 25
-        meta description da home ................. peso 5
-        sinal declarado para agentes de IA ....... peso 15
-        paridade FAQ visível x FAQPage ........... peso 3 (só se houver FAQPage)
+        llms.txt graded by quality ................ weight 25
+        robots.txt and AI bots .................... weight 30
+        entity schema on the home page ............ weight 25
+        meta description of the home page ......... weight 5
+        declared signal for AI agents ............. weight 15
+        visible FAQ x FAQPage parity .............. weight 3 (only with FAQPage)
 
-    PASS vale o peso inteiro, PARCIAL vale metade, FAIL vale zero. A nota é
-    a soma dividida pelo total de pesos aplicáveis.
+    PASS is worth the full weight, PARTIAL half of it, FAIL zero. The score
+    is the sum divided by the total of the applicable weights.
 
-    Depois roda um bloco avançado, informativo, que NÃO entra na nota:
-    sitemap no robots.txt, Content Signals, sameAs, schema além da entidade,
-    llms-full.txt, MCP Server Card, catálogo para agentes (ai-catalog.json),
-    Markdown por negociação de conteúdo (Accept: text/markdown), rota /md/ e
-    sondas de borda com User-Agent de robô de IA (status HTTP devolvido).
+    It then runs an advanced, informative block that does NOT count in the
+    score: sitemap in robots.txt, Content Signals, sameAs, schema beyond the
+    entity, llms-full.txt, MCP Server Card, agent catalog (ai-catalog.json),
+    Markdown by content negotiation (Accept: text/markdown), /md/ route and
+    edge probes with AI bot User-Agents (HTTP status returned).
 
-MÉTODO
-    Porte em Python do motor da ferramenta online de prontidão para IA do
-    lucasferrazseo.com, com os mesmos pesos e regra de pontuação nas checagens
-    acima, sem nada específico de WordPress (sem endpoint REST, sem cache, sem
-    prompts). Diferença: a ferramenta online tem uma checagem a mais (peso 10:
-    ordem para IA, texto oculto, metadado só para IA).
-    A lista de robôs de IA vem de ai_bots.json, no mesmo formato
-    do repositório ai-bots-list. Rede com User-Agent identificável, timeout,
-    intervalo entre requisições (--delay) e uma nova tentativa depois de 429.
+METHOD
+    Python port of the engine behind the online AI readiness tool at
+    lucasferrazseo.com, with the same weights and scoring rule in the checks
+    above and nothing specific to WordPress (no REST endpoint, no cache, no
+    prompts). Difference: the online tool has one more check (weight 10:
+    order aimed at AI, hidden text, AI-only metadata).
+    The list of AI bots comes from ai_bots.json, in the format of the
+    ai-bots-list repository. Requests use an identifiable User-Agent, a
+    timeout, a delay (--delay) and one retry after a 429.
 
-USO
+USAGE
     python ai_readiness_check.py https://example.com/
     python ai_readiness_check.py https://example.com/ https://example.org/ --delay 2
     python ai_readiness_check.py https://example.com/ --no-probes
     python ai_readiness_check.py https://example.com/ --json
-    python ai_readiness_check.py https://example.com/ --strict   # código de saída 1 se houver FAIL na nota
+    python ai_readiness_check.py https://example.com/ --strict   # exit code 1 if a scored check is FAIL
 
-LIMITAÇÕES
-    Mede sinais técnicos públicos, não a resposta de nenhum modelo: a nota é
-    um índice próprio de prontidão, não previsão de citação. As checagens
-    de HTML usam expressões regulares sobre o primeiro 1 MB da home e
-    não executam JavaScript. As sondas de borda enviam o User-Agent público
-    de cada robô a partir do seu IP: uma CDN que verifica robôs por IP pode
-    bloquear a sonda sem bloquear o robô verdadeiro.
+LIMITATIONS
+    It measures public technical signals, not the answer of any model: the
+    score is a readiness index of its own, not a prediction of citation. The
+    HTML checks use regular expressions on the first 1 MB of the home page
+    and do not run JavaScript. The edge probes send the public User-Agent of
+    each bot from your IP: a CDN that verifies bots by IP may block the probe
+    without blocking the real bot.
 
-Autor: Lucas Ferraz (lucasferraz.com).
-Licença: MIT. Dados de ai_bots.json: CC BY 4.0.
+Author: Lucas Ferraz (lucasferraz.com).
+License: MIT. Data in ai_bots.json: CC BY 4.0.
 """
 from __future__ import annotations
 
@@ -68,12 +68,12 @@ from urllib.parse import urlparse
 try:
     import requests
 except ImportError:  # pragma: no cover
-    print("Falta a biblioteca requests. Rode: pip install -r requirements.txt", file=sys.stderr)
+    print("The requests library is missing. Run: pip install -r requirements.txt", file=sys.stderr)
     sys.exit(2)
 
 UA_PADRAO = "ai-readiness-check/1.0 (+https://github.com/LucasFerrazSEO/ai-readiness-check)"
 TIMEOUT = 10
-ROTULO = {"pass": "PASS", "partial": "PARCIAL", "fail": "FAIL", "skip": "SKIP"}
+ROTULO = {"pass": "PASS", "partial": "PARTIAL", "fail": "FAIL", "skip": "SKIP"}
 
 BLOCO_JSONLD = re.compile(
     r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
@@ -82,18 +82,18 @@ TIPOS_ORG = {"organization", "localbusiness", "corporation", "professionalservic
 TIPOS_EXTRA = ("faqpage", "article", "blogposting", "website", "breadcrumblist",
                "product", "service")
 ROBOS_BORDA = (
-    ("gptbot", "Resposta ao GPTBot (OpenAI)",
+    ("gptbot", "Response to GPTBot (OpenAI)",
      "Mozilla/5.0 (compatible; GPTBot/1.0; +https://openai.com/gptbot)"),
-    ("claudebot", "Resposta ao ClaudeBot (Anthropic)",
+    ("claudebot", "Response to ClaudeBot (Anthropic)",
      "Mozilla/5.0 (compatible; ClaudeBot/1.0; +https://www.anthropic.com/claude-bot)"),
-    ("perplexitybot", "Resposta ao PerplexityBot (Perplexity)",
+    ("perplexitybot", "Response to PerplexityBot (Perplexity)",
      "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"),
 )
 
 
-# --------------------------------------------------------------------- rede
+# --------------------------------------------------------------------- network
 class Cliente:
-    """Requisições com UA identificável, timeout, intervalo e 1 retry em 429."""
+    """Requests with an identifiable UA, timeout, delay and 1 retry on 429."""
 
     def __init__(self, delay: float) -> None:
         self.delay = max(0.0, delay)
@@ -139,15 +139,15 @@ class Cliente:
                 "ctype": ctype,
                 "body": corpo[:max_bytes].decode(enc, errors="replace"),
             }
-        return {"ok": False, "code": 0, "ctype": "", "body": ""}  # não alcançado
+        return {"ok": False, "code": 0, "ctype": "", "body": ""}  # not reached
 
 
-# ------------------------------------------------------------ utilidades
+# ------------------------------------------------------------ utilities
 def carrega_bots(caminho: str) -> dict[str, str]:
-    """Agente em minúsculas -> "busca" (conta na nota) ou "outro".
+    """Lowercase agent -> "busca" (counts in the score) or "outro".
 
-    Só conta agente de busca ou de acesso do usuário com página oficial.
-    Lista antiga, sem categoria nem papel, conta como busca."""
+    Only a search or user-access agent with an official page counts.
+    An old list, with no category or role, counts as search."""
     with open(caminho, encoding="utf-8") as fh:
         dados = json.load(fh)
     return {b["user_agent"].lower():
@@ -184,17 +184,17 @@ def texto_visivel(html: str) -> str:
 
 
 def res(status: str, detalhe: str) -> dict:
-    return {"status": status, "detalhe": detalhe}
+    return {"status": status, "detail": detalhe}
 
 
-# ---------------------------------------------------------- checagens da nota
+# ---------------------------------------------------------- scored checks
 def checa_llms(r: dict, home_html: str) -> dict:
     if not (r["ok"] and 200 <= r["code"] < 300):
-        return res("fail", f"/llms.txt não respondeu com sucesso (HTTP {r['code'] or 'sem resposta'}).")
+        return res("fail", f"/llms.txt did not respond successfully (HTTP {r['code'] or 'no response'}).")
     txt = r["body"].strip()
     tamanho = len(txt.encode("utf-8"))
     if tamanho < 50:
-        return res("fail", f"/llms.txt existe, mas tem {tamanho} bytes (menos de 50).")
+        return res("fail", f"/llms.txt exists but has {tamanho} bytes (under 50).")
     tem_links = bool(re.search(r"\]\(https?://", txt)) or txt.count("http") >= 2
     marca = ""
     m = re.search(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)["\']', home_html, re.I)
@@ -207,19 +207,19 @@ def checa_llms(r: dict, home_html: str) -> dict:
             marca = re.split(r"[|\-–—]", titulo)[0].strip()
     cita_marca = bool(marca) and marca.lower() in txt.lower()
     parece_auto = tamanho < 300 and not tem_links
-    rotulo_marca = f'"{marca}"' if marca else "(marca não identificada na home)"
+    rotulo_marca = f'"{marca}"' if marca else "(brand not identified on the home page)"
     if tem_links and cita_marca:
-        return res("pass", f"/llms.txt com {tamanho} bytes, links absolutos e menção à marca {rotulo_marca}.")
+        return res("pass", f"/llms.txt with {tamanho} bytes, absolute links and a mention of the brand {rotulo_marca}.")
     if parece_auto:
-        return res("partial", f"/llms.txt curto ({tamanho} bytes) e sem links: padrão de arquivo genérico.")
-    falta = "links absolutos para as páginas principais" if not tem_links else f"menção à marca {rotulo_marca}"
-    return res("partial", f"/llms.txt com {tamanho} bytes, mas sem {falta}.")
+        return res("partial", f"/llms.txt is short ({tamanho} bytes) and has no links: the pattern of a generic file.")
+    falta = "absolute links to the main pages" if not tem_links else f"a mention of the brand {rotulo_marca}"
+    return res("partial", f"/llms.txt with {tamanho} bytes, but without {falta}.")
 
 
 def checa_robots(r: dict, bots: dict[str, str]) -> dict:
     if not (r["ok"] and 200 <= r["code"] < 400):
-        return res("partial", f"/robots.txt indisponível (HTTP {r['code'] or 'sem resposta'}); "
-                              "o acesso dos robôs de IA não está declarado.")
+        return res("partial", f"/robots.txt unavailable (HTTP {r['code'] or 'no response'}); "
+                              "access for AI bots is not declared.")
     grupos: list[dict] = []
     atual = None
     for linha in r["body"].lower().splitlines():
@@ -249,31 +249,31 @@ def checa_robots(r: dict, bots: dict[str, str]) -> dict:
             if ua in bots:
                 (bloqueados if g["disallow_root"] else liberados).add(ua)
 
-    # Bloquear treinamento é escolha do dono e não tira o site da busca com IA: não reprova.
+    # Blocking training is the owner's choice and does not remove the site from AI search: no FAIL.
     sem_efeito = {ua for ua in bloqueados if bots[ua] != "busca"}
     busca = bloqueados - sem_efeito
-    nota = (" Bloqueio sem efeito na nota (treinamento, outra finalidade ou agente sem página oficial): "
+    nota = (" Blocked with no effect on the score (training, other purpose or agent with no official page): "
             + ", ".join(sorted(sem_efeito)) + ".") if sem_efeito else ""
     if busca:
-        return res("fail", "Disallow: / para robô(s) de busca com IA por nome: " + ", ".join(sorted(busca)) + "." + nota)
+        return res("fail", "Disallow: / for AI search bot(s) by name: " + ", ".join(sorted(busca)) + "." + nota)
     if estrela_bloqueada and not any(bots[ua] == "busca" for ua in liberados):
-        return res("fail", "Disallow: / para User-agent: *, sem exceção nomeada para robôs de busca com IA." + nota)
+        return res("fail", "Disallow: / for User-agent: *, with no named exception for AI search bots." + nota)
     if liberados:
-        return res("pass", f"{len(liberados)} robô(s) de IA citado(s) por nome sem Disallow: /." + nota)
+        return res("pass", f"{len(liberados)} AI bot(s) named without Disallow: /." + nota)
     if sem_efeito:
-        return res("partial", "Nenhum robô de busca com IA citado por nome; o acesso depende da regra genérica." + nota)
-    return res("partial", "Nenhum robô de IA citado por nome; o acesso depende da regra genérica.")
+        return res("partial", "No AI search bot named; access depends on the generic rule." + nota)
+    return res("partial", "No AI bot named; access depends on the generic rule.")
 
 
 def checa_entidade(html: str) -> dict:
     if not BLOCO_JSONLD.search(html):
-        return res("fail", "A home não tem bloco JSON-LD.")
+        return res("fail", "The home page has no JSON-LD block.")
     nos = nos_jsonld(html)
     org = next((n for n in nos if set(tipos_do_no(n)) & TIPOS_ORG), None)
     if org is None:
         if any(tipos_do_no(n) for n in nos):
-            return res("partial", "Há JSON-LD, mas sem nó Organization/LocalBusiness (ou subtipo listado).")
-        return res("fail", "Nenhum nó de entidade com @type válido no JSON-LD da home.")
+            return res("partial", "There is JSON-LD, but no Organization/LocalBusiness node (or listed subtype).")
+        return res("fail", "No entity node with a valid @type in the JSON-LD of the home page.")
     faltando = []
     if not org.get("name"):
         faltando.append("name")
@@ -287,17 +287,17 @@ def checa_entidade(html: str) -> dict:
         faltando.append("address/telephone")
     completos = 5 - len(faltando)
     if completos == 5:
-        return res("pass", "Nó de entidade com name, url, logo, sameAs e address/telephone.")
+        return res("pass", "Entity node with name, url, logo, sameAs and address/telephone.")
     if completos >= 3:
-        return res("partial", f"Nó de entidade com {completos} de 5 campos. Falta: " + ", ".join(faltando) + ".")
-    return res("fail", f"Nó de entidade com {completos} de 5 campos. Falta: " + ", ".join(faltando) + ".")
+        return res("partial", f"Entity node with {completos} of 5 fields. Missing: " + ", ".join(faltando) + ".")
+    return res("fail", f"Entity node with {completos} of 5 fields. Missing: " + ", ".join(faltando) + ".")
 
 
 def checa_descricao(html: str) -> dict:
     ok = bool(re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\'][^"\']{20,}["\']', html, re.I)
               or re.search(r'<meta[^>]+content=["\'][^"\']{20,}["\'][^>]+name=["\']description["\']', html, re.I))
-    return res("pass", "Meta description com 20 caracteres ou mais.") if ok else \
-        res("fail", "Sem meta description (ou com menos de 20 caracteres).")
+    return res("pass", "Meta description with 20 characters or more.") if ok else \
+        res("fail", "No meta description (or under 20 characters).")
 
 
 def checa_declaracao(html: str) -> dict:
@@ -309,8 +309,8 @@ def checa_declaracao(html: str) -> dict:
     if re.search(r'<link[^>]+rel=["\']mcp["\']', html, re.I):
         sinais.append('link rel="mcp"')
     if sinais:
-        return res("pass", "Sinal declarado na home: " + "; ".join(sinais) + ".")
-    return res("partial", 'Nenhum link rel="alternate" text/plain, meta ai-* ou link rel="mcp" na home.')
+        return res("pass", "Signal declared on the home page: " + "; ".join(sinais) + ".")
+    return res("partial", 'No link rel="alternate" text/plain, meta ai-* or link rel="mcp" on the home page.')
 
 
 def checa_faq(html: str) -> dict | None:
@@ -327,15 +327,15 @@ def checa_faq(html: str) -> dict | None:
     ausentes = [q for q in perguntas if q.lower() not in visivel]
     achadas = len(perguntas) - len(ausentes)
     if achadas == 0:
-        return res("fail", f"{len(perguntas)} pergunta(s) no FAQPage e nenhuma no texto visível.")
+        return res("fail", f"{len(perguntas)} question(s) in the FAQPage and none in the visible text.")
     if ausentes:
         ex = '"; "'.join(ausentes[:2])
-        return res("partial", f"{achadas} de {len(perguntas)} pergunta(s) do FAQPage no texto visível. "
-                              f'Ausentes (ex.): "{ex}".')
-    return res("pass", f"As {len(perguntas)} pergunta(s) do FAQPage aparecem no texto visível.")
+        return res("partial", f"{achadas} of {len(perguntas)} FAQPage question(s) in the visible text. "
+                              f'Missing (e.g.): "{ex}".')
+    return res("pass", f"All {len(perguntas)} FAQPage question(s) appear in the visible text.")
 
 
-# ------------------------------------------------------------ bloco avançado
+# ------------------------------------------------------------ advanced block
 def avancado(origem: str, robots: str, llms: str, html: str, cli: Cliente, sondas: bool) -> list[dict]:
     av = []
 
@@ -343,131 +343,131 @@ def avancado(origem: str, robots: str, llms: str, html: str, cli: Cliente, sonda
         av.append({"id": i, "label": rotulo, **r})
 
     tem_sitemap = bool(re.search(r"^\s*sitemap\s*:", robots or "", re.I | re.M))
-    item("sitemap", "Sitemap declarado no robots.txt",
-         res("pass", "Linha Sitemap: presente.") if tem_sitemap else res("fail", "Nenhuma linha Sitemap: no robots.txt."))
+    item("sitemap", "Sitemap declared in robots.txt",
+         res("pass", "Sitemap: line present.") if tem_sitemap else res("fail", "No Sitemap: line in robots.txt."))
 
     tem_cs = bool(re.search(r"content-signal\s*:", robots or "", re.I))
-    item("content_signals", "Content Signals no robots.txt",
-         res("pass", "Diretiva Content-Signal presente.") if tem_cs else res("partial", "Nenhuma diretiva Content-Signal."))
+    item("content_signals", "Content Signals in robots.txt",
+         res("pass", "Content-Signal directive present.") if tem_cs else res("partial", "No Content-Signal directive."))
 
     nos = nos_jsonld(html)
     tem_sameas = any(n.get("sameAs") for n in nos)
-    item("sameas", "sameAs no JSON-LD",
-         res("pass", "Pelo menos um nó com sameAs.") if tem_sameas else res("partial", "Nenhum nó com sameAs."))
+    item("sameas", "sameAs in JSON-LD",
+         res("pass", "At least one node with sameAs.") if tem_sameas else res("partial", "No node with sameAs."))
     extras = sorted({t for n in nos for t in tipos_do_no(n) if t in TIPOS_EXTRA})
-    item("schema_extra", "Schema além da entidade",
-         res("pass", "Tipos encontrados: " + ", ".join(extras) + ".") if extras
-         else res("partial", "Nenhum dos tipos " + ", ".join(TIPOS_EXTRA) + "."))
+    item("schema_extra", "Schema beyond the entity",
+         res("pass", "Types found: " + ", ".join(extras) + ".") if extras
+         else res("partial", "None of the types " + ", ".join(TIPOS_EXTRA) + "."))
 
     tem_full = bool(re.search(r"llms-full\.txt", llms or "", re.I))
-    item("llms_full", "llms-full.txt referenciado no llms.txt",
-         res("pass", "O llms.txt aponta para llms-full.txt.") if tem_full
-         else res("partial", "O llms.txt não menciona llms-full.txt."))
+    item("llms_full", "llms-full.txt referenced in llms.txt",
+         res("pass", "llms.txt points to llms-full.txt.") if tem_full
+         else res("partial", "llms.txt does not mention llms-full.txt."))
 
     r = cli.get(origem + "/.well-known/mcp/server-card.json", accept="application/json",
                 max_bytes=8192, max_redirects=2)
     ok = r["ok"] and 200 <= r["code"] < 300 and "json" in r["ctype"]
     item("mcp_card", "MCP Server Card (/.well-known/mcp/server-card.json)",
-         res("pass", f"HTTP {r['code']}, {r['ctype'] or 'sem content-type'}.") if ok
-         else res("partial", f"Não encontrado como JSON (HTTP {r['code'] or 'sem resposta'})."))
+         res("pass", f"HTTP {r['code']}, {r['ctype'] or 'no content-type'}.") if ok
+         else res("partial", f"Not found as JSON (HTTP {r['code'] or 'no response'})."))
 
     r = cli.get(origem + "/.well-known/ai-catalog.json", accept="application/json",
                 max_bytes=16384, max_redirects=2)
     ok = r["ok"] and 200 <= r["code"] < 300 and "json" in r["ctype"]
     skills = ok and bool(re.search(r"agent[- ]?skill|skills", r["body"], re.I))
-    item("ard", "Catálogo para agentes (/.well-known/ai-catalog.json)",
-         res("pass", f"HTTP {r['code']}, JSON" + (", com skills declaradas." if skills else ".")) if ok
-         else res("partial", f"Não encontrado como JSON (HTTP {r['code'] or 'sem resposta'})."))
+    item("ard", "Agent catalog (/.well-known/ai-catalog.json)",
+         res("pass", f"HTTP {r['code']}, JSON" + (", with declared skills." if skills else ".")) if ok
+         else res("partial", f"Not found as JSON (HTTP {r['code'] or 'no response'})."))
 
     r = cli.get(origem + "/", accept="text/markdown", max_bytes=4096, max_redirects=2)
     ok = r["ok"] and "markdown" in r["ctype"]
-    item("markdown", "Markdown por negociação (Accept: text/markdown)",
-         res("pass", f"Content-Type devolvido: {r['ctype']}.") if ok
-         else res("partial", f"Content-Type devolvido: {r['ctype'] or 'nenhum'} (esperado text/markdown)."))
+    item("markdown", "Markdown by negotiation (Accept: text/markdown)",
+         res("pass", f"Content-Type returned: {r['ctype']}.") if ok
+         else res("partial", f"Content-Type returned: {r['ctype'] or 'none'} (expected text/markdown)."))
 
     r = cli.get(origem + "/md/", max_bytes=4096, max_redirects=2)
     ok = r["ok"] and 200 <= r["code"] < 300 and ("markdown" in r["ctype"] or "text/plain" in r["ctype"])
-    item("md_path", "Rota /md/ em texto",
+    item("md_path", "/md/ route in text",
          res("pass", f"HTTP {r['code']}, {r['ctype']}.") if ok
-         else res("partial", f"HTTP {r['code'] or 'sem resposta'}, {r['ctype'] or 'sem content-type'} "
-                             "(esperado 2xx em text/markdown ou text/plain)."))
+         else res("partial", f"HTTP {r['code'] or 'no response'}, {r['ctype'] or 'no content-type'} "
+                             "(expected 2xx in text/markdown or text/plain)."))
 
     for i, rotulo, ua in ROBOS_BORDA:
         if not sondas:
-            item(i, rotulo, res("skip", "Sonda de borda desligada (--no-probes)."))
+            item(i, rotulo, res("skip", "Edge probe turned off (--no-probes)."))
             continue
         r = cli.get(origem + "/", ua=ua, max_bytes=2048, max_redirects=2)
         if not r["ok"] or r["code"] == 0:
-            item(i, rotulo, res("partial", "Sem resposta nesta rodada (timeout ou erro de conexão)."))
+            item(i, rotulo, res("partial", "No response in this run (timeout or connection error)."))
         elif r["code"] in (403, 429) or r["code"] >= 500:
-            item(i, rotulo, res("fail", f"HTTP {r['code']} para este User-Agent (possível bloqueio na borda)."))
+            item(i, rotulo, res("fail", f"HTTP {r['code']} for this User-Agent (possible block at the edge)."))
         else:
-            item(i, rotulo, res("pass", f"HTTP {r['code']} para este User-Agent."))
+            item(i, rotulo, res("pass", f"HTTP {r['code']} for this User-Agent."))
     return av
 
 
-# ----------------------------------------------------------------- execução
+# ----------------------------------------------------------------- run
 def avalia(url: str, cli: Cliente, bots: list[str], sondas: bool) -> dict:
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
     p = urlparse(url)
     if not p.hostname:
-        return {"url": url, "erro": "URL inválida."}
+        return {"url": url, "error": "Invalid URL."}
     origem = f"{p.scheme}://{p.hostname}" + (f":{p.port}" if p.port else "")
 
     llms = cli.get(origem + "/llms.txt", max_bytes=65536)
     robots = cli.get(origem + "/robots.txt", max_bytes=65536)
     home = cli.get(origem + "/", max_bytes=1048576)
     if not home["ok"] or home["code"] == 0:
-        return {"url": url, "origem": origem, "erro": "A home não respondeu (timeout ou erro de conexão)."}
+        return {"url": url, "origin": origem, "error": "The home page did not respond (timeout or connection error)."}
     html = home["body"]
 
     checks = [
-        {"id": "llms", "peso": 25, "label": "llms.txt (graduado por qualidade)", **checa_llms(llms, html)},
-        {"id": "robots", "peso": 30, "label": "robots.txt e robôs de IA", **checa_robots(robots, bots)},
-        {"id": "entidade", "peso": 25, "label": "Schema de entidade na home", **checa_entidade(html)},
-        {"id": "descricao", "peso": 5, "label": "Meta description da home", **checa_descricao(html)},
-        {"id": "declaracao", "peso": 15, "label": "Sinal declarado para agentes de IA", **checa_declaracao(html)},
+        {"id": "llms", "weight": 25, "label": "llms.txt (graded by quality)", **checa_llms(llms, html)},
+        {"id": "robots", "weight": 30, "label": "robots.txt and AI bots", **checa_robots(robots, bots)},
+        {"id": "entity", "weight": 25, "label": "Entity schema on the home page", **checa_entidade(html)},
+        {"id": "description", "weight": 5, "label": "Meta description of the home page", **checa_descricao(html)},
+        {"id": "declaration", "weight": 15, "label": "Declared signal for AI agents", **checa_declaracao(html)},
     ]
     faq = checa_faq(html)
     if faq:
-        checks.append({"id": "faq_paridade", "peso": 3, "label": "Paridade FAQ visível x FAQPage", **faq})
+        checks.append({"id": "faq_parity", "weight": 3, "label": "Visible FAQ x FAQPage parity", **faq})
     else:
-        checks.append({"id": "faq_paridade", "peso": 0, "label": "Paridade FAQ visível x FAQPage",
-                       **res("skip", "Sem FAQPage no JSON-LD da home; fora da nota.")})
+        checks.append({"id": "faq_parity", "weight": 0, "label": "Visible FAQ x FAQPage parity",
+                       **res("skip", "No FAQPage in the JSON-LD of the home page; not scored.")})
 
-    total = sum(c["peso"] for c in checks if c["status"] != "skip")
-    pontos = sum(c["peso"] if c["status"] == "pass" else c["peso"] / 2 if c["status"] == "partial" else 0
+    total = sum(c["weight"] for c in checks if c["status"] != "skip")
+    pontos = sum(c["weight"] if c["status"] == "pass" else c["weight"] / 2 if c["status"] == "partial" else 0
                  for c in checks if c["status"] != "skip")
     nota = int(round(pontos / total * 100)) if total else 0
-    nivel = "alta" if nota >= 75 else "média" if nota >= 45 else "baixa"
+    nivel = "high" if nota >= 75 else "medium" if nota >= 45 else "low"
 
     return {
         "url": url,
-        "origem": origem,
+        "origin": origem,
         "http_home": home["code"],
-        "nota": nota,
-        "nivel": nivel,
+        "score": nota,
+        "level": nivel,
         "checks": checks,
-        "avancado": avancado(origem, robots["body"] if robots["ok"] else "",
+        "advanced": avancado(origem, robots["body"] if robots["ok"] else "",
                              llms["body"] if llms["ok"] and 200 <= llms["code"] < 300 else "",
                              html, cli, sondas),
     }
 
 
 def imprime(r: dict) -> None:
-    print(f"\n=== ai-readiness-check: {r.get('origem', r['url'])} ===")
-    if "erro" in r:
-        print(f"  ERRO  {r['erro']}")
+    print(f"\n=== ai-readiness-check: {r.get('origin', r['url'])} ===")
+    if "error" in r:
+        print(f"  ERROR  {r['error']}")
         return
-    print(f"Nota de prontidão: {r['nota']}/100 (faixa {r['nivel']}) | HTTP da home: {r['http_home']}\n")
-    print("Checagens da nota [peso]:")
+    print(f"Readiness score: {r['score']}/100 ({r['level']} band) | HTTP of the home page: {r['http_home']}\n")
+    print("Scored checks [weight]:")
     for c in r["checks"]:
-        peso = f"[{c['peso']:>2}]" if c["status"] != "skip" else "[ -]"
-        print(f"  {ROTULO[c['status']]:<8}{peso} {c['label']}: {c['detalhe']}")
-    print("\nBloco avançado (informativo, fora da nota):")
-    for c in r["avancado"]:
-        print(f"  {ROTULO[c['status']]:<8}{c['label']}: {c['detalhe']}")
+        peso = f"[{c['weight']:>2}]" if c["status"] != "skip" else "[ -]"
+        print(f"  {ROTULO[c['status']]:<8}{peso} {c['label']}: {c['detail']}")
+    print("\nAdvanced block (informative, not scored):")
+    for c in r["advanced"]:
+        print(f"  {ROTULO[c['status']]:<8}{c['label']}: {c['detail']}")
 
 
 def main() -> None:
@@ -476,27 +476,27 @@ def main() -> None:
     except (AttributeError, ValueError):
         pass
 
-    ap = argparse.ArgumentParser(description="Índice de prontidão técnica de um site para IA (0 a 100).")
-    ap.add_argument("urls", nargs="+", help="URL(s) do site; a checagem usa a origem (esquema + host)")
-    ap.add_argument("--json", action="store_true", help="saída em JSON")
-    ap.add_argument("--strict", action="store_true", help="código de saída 1 se alguma checagem da nota der FAIL")
+    ap = argparse.ArgumentParser(description="Technical AI readiness index of a site (0 to 100).")
+    ap.add_argument("urls", nargs="+", help="site URL(s); the check uses the origin (scheme + host)")
+    ap.add_argument("--json", action="store_true", help="JSON output")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 if any scored check is FAIL")
     ap.add_argument("--no-probes", action="store_true",
-                    help="pula as sondas de borda com User-Agent de robô de IA")
-    ap.add_argument("--delay", type=float, default=1.0, help="intervalo entre requisições, em segundos (padrão 1.0)")
-    ap.add_argument("--max-urls", type=int, default=10, help="máximo de sites por execução (padrão 10)")
+                    help="skip the edge probes with AI bot User-Agents")
+    ap.add_argument("--delay", type=float, default=1.0, help="delay between requests, in seconds (default 1.0)")
+    ap.add_argument("--max-urls", type=int, default=10, help="maximum number of sites per run (default 10)")
     ap.add_argument("--bots-json", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_bots.json"),
-                    help="lista de robôs de IA no formato do ai-bots-list (padrão: ai_bots.json ao lado do script)")
+                    help="AI bot list in the ai-bots-list format (default: ai_bots.json next to the script)")
     args = ap.parse_args()
 
     try:
         bots = carrega_bots(args.bots_json)
     except (OSError, ValueError, KeyError) as exc:
-        print(f"Não consegui ler {args.bots_json}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.bots_json}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     urls = list(dict.fromkeys(args.urls))
     if len(urls) > args.max_urls:
-        print(f"Aviso: {len(urls)} URLs informadas; só as {args.max_urls} primeiras serão checadas (--max-urls).",
+        print(f"Warning: {len(urls)} URLs given; only the first {args.max_urls} will be checked (--max-urls).",
               file=sys.stderr)
         urls = urls[:args.max_urls]
 
@@ -504,15 +504,15 @@ def main() -> None:
     resultados = [avalia(u, cli, bots, not args.no_probes) for u in urls]
 
     if args.json:
-        print(json.dumps({"resultados": resultados, "respostas_429": cli.log_429}, ensure_ascii=False, indent=2))
+        print(json.dumps({"results": resultados, "http_429": cli.log_429}, ensure_ascii=False, indent=2))
     else:
         for r in resultados:
             imprime(r)
         if cli.log_429:
-            print("\nHTTP 429 mesmo depois da nova tentativa em: " + ", ".join(cli.log_429))
-        print("\n(Índice próprio de prontidão técnica. Não prevê citação por nenhuma IA.)")
+            print("\nHTTP 429 even after the retry on: " + ", ".join(cli.log_429))
+        print("\n(A technical readiness index of its own. It does not predict citation by any AI.)")
 
-    erro = any("erro" in r for r in resultados)
+    erro = any("error" in r for r in resultados)
     falha = any(c["status"] == "fail" for r in resultados if "checks" in r for c in r["checks"])
     sys.exit(2 if erro and len(resultados) == 1 else 1 if (args.strict and (falha or erro)) else 0)
 

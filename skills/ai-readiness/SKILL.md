@@ -17,7 +17,7 @@ Dependencies: `ai_readiness_check.py` needs `requests`; `page_to_ai_markdown.py`
 - A readiness score measures technical access. It says nothing about whether the brand is recommended. Never present it as a visibility score.
 - Blocking a training crawler is a business decision, not a defect. Report it as a fact and ask before calling it a problem.
 - Only run the network tools on sites the user owns or asked about. Keep the default delay.
-- Script messages are in Brazilian Portuguese. Report in the user's language.
+- Report in the user's language; script messages are in English.
 
 ## Steps
 
@@ -32,10 +32,10 @@ Scores the origin from 0 to 100 on llms.txt, AI bots in robots.txt, edge probes 
 ### 2. Read robots.txt against the bot list (local)
 
 ```
-S/ai_bots_check.py robots.txt --caminho /blog/ --categoria busca
+S/ai_bots_check.py robots.txt --path /blog/ --category search
 ```
 
-Categories: `busca` (search and answer bots), `treinamento` (training crawlers), `outros`. The list is `scripts/ai_bots.json`, each bot with operator, purpose and source. Use `-` to read from standard input.
+Categories: `search` (search and answer bots), `training` (training crawlers), `other`. The list is `scripts/ai_bots.json`, each bot with operator, purpose and source. Use `-` to read from standard input.
 
 ### 3. Validate llms.txt (local)
 

@@ -326,10 +326,10 @@ porque ele não tem status de recusa e contaria a rodada como ausência.
 - **Log de rodadas.** Uma linha por marca por rodada, em
   [templates/rounds-template.csv](templates/rounds-template.csv). As seis
   primeiras colunas (`data`, `ia`, `prompt`, `marca`, `mencionada`,
-  `posicao`) têm o mesmo nome e o mesmo sentido dos campos do
-  citation-round-logger, então cada grupo de linhas com o mesmo `round_id`
-  vira um registro do logger (um par `--marca` e `--posicao` por linha com
-  `mencionada = true`, ou `--ausente` quando nenhuma marca apareceu). As
+  `posicao`) têm o mesmo sentido dos campos do
+  citation-round-logger (no script deste plugin, `date`, `assistant`, `prompt`, `brand`, `mentioned`, `position`), então cada grupo de linhas com o mesmo `round_id`
+  vira um registro do logger (um par `--brand` e `--position` por linha com
+  `mencionada = true`, ou `--absent` quando nenhuma marca apareceu). As
   demais colunas guardam o que este protocolo acrescenta. Os nomes das
   colunas ficam iguais nos dois idiomas, para o arquivo ser um só.
 - **Respostas brutas.** Salve o texto completo de toda resposta em um arquivo

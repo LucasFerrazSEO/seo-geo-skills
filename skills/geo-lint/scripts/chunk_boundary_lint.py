@@ -1,38 +1,38 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-chunk-boundary-lint — checa se o primeiro parágrafo de cada seção (H2/H3) de
-um HTML sobrevive sozinho quando um sistema de busca com IA recorta só
-aquela seção fora do contexto da página inteira.
+chunk-boundary-lint: checks whether the first paragraph of each section (H2/H3)
+of an HTML file survives alone when an AI search system cuts out only that
+section, away from the context of the whole page.
 
-O QUE FAZ
-    Divide o HTML pelos headings H2/H3 e, para o primeiro parágrafo de cada
-    seção, checa duas coisas:
+WHAT IT DOES
+    Splits the HTML by H2/H3 headings and, for the first paragraph of each
+    section, checks two things:
 
-    1. **Fronteira de chunk.** O parágrafo não pode abrir com um conectivo
-       que depende do que veio antes ("além disso", "por isso", "também",
-       "no entanto"...) — se a seção for recortada sozinha, esse conectivo
-       fica sem referente.
-    2. **Answer-first.** O parágrafo deveria retomar ao menos um termo do
-       próprio heading — é o sinal de que a seção responde à própria
-       pergunta/tópico logo na primeira frase, sem forçar o leitor (ou o
-       sistema de recuperação) a inferir do resto do texto.
+    1. **Chunk boundary.** The paragraph must not open with a connective that
+       depends on what came before (in Portuguese, "além disso", "por isso",
+       "também", "no entanto"...): if the section is cut out alone, that
+       connective has no referent.
+    2. **Answer-first.** The paragraph should repeat at least one term of its
+       own heading, the sign that the section answers its own question/topic
+       in the first sentence, without making the reader (or the retrieval
+       system) infer it from the rest of the text.
 
-    É irmão do citability-lint (que audita parágrafo isolado); este audita
-    a fronteira de seção.
+    It is the sibling of citability-lint (which audits the isolated
+    paragraph); this one audits the section boundary.
 
-USO
-    python chunk_boundary_lint.py artigo.html
-    python chunk_boundary_lint.py artigo.html --strict
+USAGE
+    python chunk_boundary_lint.py article.html
+    python chunk_boundary_lint.py article.html --strict
 
-LIMITAÇÕES
-    Cobre só pt-BR e só HTML com H2/H3 (não markdown). "Answer-first" é
-    heurística por raiz de palavra (6 caracteres), não sinônimo semântico —
-    pode dar falso positivo se a seção usa um termo diferente, mas
-    relacionado, do heading.
+LIMITATIONS
+    The connective list covers Brazilian Portuguese only, and the input must
+    be HTML with H2/H3 (not markdown). "Answer-first" is a word stem
+    heuristic (6 characters), not a semantic synonym: it can give a false
+    positive when the section uses a different but related term.
 
-Autor: Lucas Ferraz (lucasferraz.com) — dependência zero, só biblioteca padrão.
-Licença: MIT.
+Author: Lucas Ferraz (lucasferraz.com). No dependency, standard library only.
+License: MIT.
 """
 from __future__ import annotations
 
@@ -89,22 +89,22 @@ def termos_significativos(texto: str) -> set[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Checa se o 1º parágrafo de cada seção HTML sobrevive fora de contexto."
+        description="Check whether the 1st paragraph of each HTML section survives out of context."
     )
-    ap.add_argument("arquivo", help="arquivo .html")
-    ap.add_argument("--strict", action="store_true", help="código de saída 1 se houver qualquer ATENÇÃO")
+    ap.add_argument("arquivo", metavar="file", help=".html file")
+    ap.add_argument("--strict", action="store_true", help="exit code 1 if there is any WARNING")
     args = ap.parse_args()
 
     try:
         with open(args.arquivo, encoding="utf-8") as fh:
             html = fh.read()
     except OSError as exc:
-        print(f"Não consegui ler {args.arquivo}: {exc}", file=sys.stderr)
+        print(f"Could not read {args.arquivo}: {exc}", file=sys.stderr)
         sys.exit(2)
 
     secoes = extrai_secoes(html)
     if not secoes:
-        print("Nenhuma seção H2/H3 encontrada no arquivo.", file=sys.stderr)
+        print("No H2/H3 section found in the file.", file=sys.stderr)
         sys.exit(2)
 
     atencoes: list[str] = []
@@ -112,31 +112,31 @@ def main() -> None:
     for heading, corpo in secoes:
         p1 = primeiro_paragrafo(corpo)
         if not p1:
-            atencoes.append(f"\"{heading[:50]}\": seção sem parágrafo (só lista/tabela/imagem?)")
+            atencoes.append(f"\"{heading[:50]}\": section with no paragraph (only list/table/image?)")
             continue
         p1_baixo = p1.lower()
         aberto_com_conectivo = next((c for c in CONECTIVOS_DEPENDENTES if p1_baixo.startswith(c)), None)
         if aberto_com_conectivo:
             atencoes.append(
-                f"\"{heading[:50]}\": 1º parágrafo abre com conectivo \"{aberto_com_conectivo.strip()}\" "
-                "(a seção não sobrevive sozinha fora de contexto)"
+                f"\"{heading[:50]}\": 1st paragraph opens with the connective \"{aberto_com_conectivo.strip()}\" "
+                "(the section does not survive alone, out of context)"
             )
 
         termos_head = termos_significativos(heading)
         termos_par = termos_significativos(p1)
         if termos_head and not (termos_head & termos_par):
-            atencoes.append(f"\"{heading[:50]}\": 1º parágrafo não retoma nenhum termo do heading (answer-first)")
+            atencoes.append(f"\"{heading[:50]}\": 1st paragraph repeats no term of the heading (answer-first)")
 
         if not aberto_com_conectivo and (not termos_head or (termos_head & termos_par)):
             oks.append(heading)
 
     print(f"\n=== chunk-boundary-lint: {args.arquivo} ===")
-    print(f"{len(secoes)} seção/seções | OK {len(oks)} | ATENÇÃO {len(atencoes)}\n")
+    print(f"{len(secoes)} section(s) | OK {len(oks)} | WARNING {len(atencoes)}\n")
     for a in atencoes:
-        print("  ATENÇÃO  " + a)
+        print("  WARNING  " + a)
     if not atencoes:
-        print("  Nenhum ponto de atenção nas checagens mecânicas.")
-    print("\n(Checagem mecânica de fronteira de chunk. Leitura humana continua manual.)")
+        print("  No warning in the mechanical checks.")
+    print("\n(Mechanical check of the chunk boundary. Human reading is still needed.)")
 
     sys.exit(1 if (args.strict and atencoes) else 0)
 
