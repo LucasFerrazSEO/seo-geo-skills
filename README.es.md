@@ -165,6 +165,7 @@ No. Ninguna herramienta garantiza una cita ni una posición. Las comprobaciones 
 
 ## Repositorios relacionados
 
+- [seo-geo-toolkit](https://github.com/LucasFerrazSEO/seo-geo-toolkit): 19 de estas comprobaciones en un paquete de Python, con línea de comandos y servidor MCP;
 - [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): método, formato de archivo y ejemplos de la skill `topical-map`;
 - [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): cómo medir citas de sistemas de IA;
 - [ai-recommendation-benchmark-brazil](https://github.com/LucasFerrazSEO/ai-recommendation-benchmark-brazil): datos abiertos sobre a quién recomiendan las IA en Brasil, por segmento y fecha;

@@ -165,6 +165,7 @@ Não. Nenhuma ferramenta garante citação ou posição. As checagens removem ob
 
 ## Repositórios relacionados
 
+- [seo-geo-toolkit](https://github.com/LucasFerrazSEO/seo-geo-toolkit): 19 destas checagens em um pacote Python, com linha de comando e servidor MCP;
 - [topical-map-seo-geo](https://github.com/LucasFerrazSEO/topical-map-seo-geo): método, formato de arquivo e exemplos da skill `topical-map`;
 - [geo-measurement-protocol](https://github.com/LucasFerrazSEO/geo-measurement-protocol): como medir citações por sistemas de IA;
 - [ai-recommendation-benchmark-brazil](https://github.com/LucasFerrazSEO/ai-recommendation-benchmark-brazil): dados abertos sobre quem as IAs recomendam no Brasil, por segmento e data;
