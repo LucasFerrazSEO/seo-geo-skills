@@ -1,7 +1,7 @@
 {
   "name": "seo-geo-skills",
   "description": "16 SEO and GEO skills backed by scripts and checked data: GEO lint, AI crawler readiness, AI traffic, AI visibility measurement, JSON-LD graph, cannibalization, internal links and sitemaps, snippet width, local SEO, hreflang, backlink types, topical map, website checklists, quality rater, Brazilian Portuguese prose lint and Brazil compliance.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "Lucas Ferraz",
     "url": "https://lucasferraz.com"

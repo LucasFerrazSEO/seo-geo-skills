@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- `ai-visibility-measure` ships version 2.0.0 of the GEO Measurement Protocol. The `stable` label now requires all valid rounds, at least three, to agree, and a change between waves is reported only when the 95% interval of the difference excludes zero. Labels and change statements made with the earlier version should be recalculated from the round log.
+
 ## 1.0.0
 
 First release. Script messages, `--help`, exported files and reports in English; the Portuguese option and command names of the source scripts work as aliases. Sixteen skills:

@@ -188,7 +188,7 @@ Open an issue with the input that produced a wrong or missing finding. A false p
 
 ## Cite this repository
 
-Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (version 1.0.0). https://github.com/LucasFerrazSEO/seo-geo-skills
+Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (version 1.0.1). https://github.com/LucasFerrazSEO/seo-geo-skills
 
 Citation metadata in [CITATION.cff](CITATION.cff).
 

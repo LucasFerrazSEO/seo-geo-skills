@@ -188,7 +188,7 @@ Abre un issue con la entrada que produjo un hallazgo erróneo o ausente. Un fals
 
 ## Cómo citar
 
-Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (versión 1.0.0). https://github.com/LucasFerrazSEO/seo-geo-skills
+Ferraz, L. (2026). *SEO and GEO skills for Claude Code* (versión 1.0.1). https://github.com/LucasFerrazSEO/seo-geo-skills
 
 Metadatos de cita en [CITATION.cff](CITATION.cff).
 
